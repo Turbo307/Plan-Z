@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router, useFocusEffect } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -12,11 +12,13 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAppTheme } from "@/contexts/app-theme";
+import { useSesion } from "@/contexts/sesion";
 import { obtenerPerfil, type Usuario } from "@/services/api";
-import { eliminarSesion, obtenerAccessToken } from "@/utils/sesion";
+import { obtenerAccessToken } from "@/utils/sesion";
 
 export default function AjustesScreen() {
   const { colors } = useAppTheme();
+  const { cerrarSesion: finalizarSesion } = useSesion();
 
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -63,10 +65,9 @@ export default function AjustesScreen() {
   // eliminar tokens y regresar a Login
   const cerrarSesion = async () => {
     try {
-      await eliminarSesion();
+      await finalizarSesion();
       setUsuario(null);
-      router.replace("/login");
-    } catch (err) {
+    } catch {
       setError("No se pudo cerrar la sesión.");
     }
   };
@@ -124,15 +125,6 @@ export default function AjustesScreen() {
             </View>
           ) : null}
         </View>
-
-        <Pressable
-          onPress={cargarPerfil}
-          disabled={cargando}
-          style={[styles.button, { backgroundColor: colors.forest }]}
-        >
-          <Ionicons name="refresh-outline" size={20} color="#FFFFFF" />
-          <Text style={styles.buttonText}>Actualizar perfil</Text>
-        </Pressable>
 
         <Pressable
           onPress={cerrarSesion}

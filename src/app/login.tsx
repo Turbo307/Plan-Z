@@ -13,11 +13,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAppTheme } from "@/contexts/app-theme";
+import { useSesion } from "@/contexts/sesion";
 import { iniciarSesion } from "@/services/api";
-import { guardarSesion } from "@/utils/sesion";
 
 export default function LoginScreen() {
   const { colors } = useAppTheme();
+  const { iniciarSesion: guardarSesion } = useSesion();
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -43,9 +44,6 @@ export default function LoginScreen() {
 
       // mostrar resultado
       Alert.alert("Bienvenido", "Inicio de sesión exitoso");
-
-      // ir a Inicio
-      router.replace("/");
     } catch (error) {
       Alert.alert(
         "Error al iniciar sesión",

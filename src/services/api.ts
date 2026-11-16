@@ -1,5 +1,12 @@
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
+export class ApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 export type Usuario = {
   id: number;
   username: string;
@@ -56,7 +63,7 @@ async function apiRequest<T>(
       }
     }
 
-    throw new Error(mensaje);
+    throw new ApiError(mensaje, response.status);
   }
 
   return data as T;

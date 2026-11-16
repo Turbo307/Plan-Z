@@ -31,40 +31,6 @@ type Activity = {
   completed: boolean;
 };
 
-// actividades temporales de demostracion
-const activities: Activity[] = [
-  {
-    id: 1,
-    title: "Medicina del abuelo",
-    start: "09:00",
-    end: "10:00",
-    duration: "1 hora",
-    icon: "document-text-outline",
-    color: "#568D58",
-    completed: true,
-  },
-  {
-    id: 2,
-    title: "Cita con el dentista",
-    start: "15:00",
-    end: "16:00",
-    duration: "1 hora",
-    icon: "medkit-outline",
-    color: "#D4AD65",
-    completed: false,
-  },
-  {
-    id: 3,
-    title: "Salir a correr al parque",
-    start: "18:00",
-    end: "18:30",
-    duration: "30 minutos",
-    icon: "walk-outline",
-    color: "#568D82",
-    completed: false,
-  },
-];
-
 const DAYS = ["L", "M", "X", "J", "V", "S", "D"];
 
 // compara fechas sin la hora
@@ -182,22 +148,19 @@ export default function HomeScreen() {
     setSelectedDate(current);
   };
 
-  // muestra los ejemplos solo en el dia actual
-  const visibleActivities: Activity[] = [
-    ...(isSameDay(selectedDate, today) ? activities : []),
-    ...savedActivities
-      .filter((activity) => occursOn(activity, selectedDate))
-      .map((activity) => ({
-        id: activity.id,
-        title: activity.title,
-        start: activity.time,
-        end: "",
-        duration: "Sin duración",
-        icon: "document-text-outline" as IconName,
-        color: colors.blue,
-        completed: false,
-      })),
-  ].sort((a, b) => a.start.localeCompare(b.start));
+  const visibleActivities: Activity[] = savedActivities
+    .filter((activity) => occursOn(activity, selectedDate))
+    .map((activity) => ({
+      id: activity.id,
+      title: activity.title,
+      start: activity.time,
+      end: "",
+      duration: "Sin duración",
+      icon: "document-text-outline" as IconName,
+      color: colors.blue,
+      completed: false,
+    }))
+    .sort((a, b) => a.start.localeCompare(b.start));
 
   const completed = visibleActivities.filter(
     (activity) => activity.completed,
@@ -458,14 +421,8 @@ export default function HomeScreen() {
                 },
               ]}
             >
-              <Ionicons
-                name="calendar-clear-outline"
-                size={32}
-                color={colors.secondaryText}
-              />
-
               <Text style={[styles.emptyText, { color: colors.secondaryText }]}>
-                No hay actividades registradas para este día.
+                No hay actividades registradas para este dia.
               </Text>
             </View>
           ) : (
