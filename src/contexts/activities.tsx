@@ -1,45 +1,68 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from "react";
+
+import { useSesion } from "@/contexts/sesion";
+import { BASE_URL } from "@/services/api";
+import { getActivitiesRepository } from "@/storage/activities";
+import { activityAccountKey, type ActivitiesSnapshot } from "@/storage/activities-repository";
 import type { SavedActivity } from "@/utils/activity";
 
-const STORAGE_KEY = "plan-z.activities.v1";
 type ActivitiesContextValue = {
   activities: SavedActivity[];
   ready: boolean;
   error: string | null;
+  reload: () => void;
   addActivity: (activity: Omit<SavedActivity, "id">) => Promise<void>;
 };
 const ActivitiesContext = createContext<ActivitiesContextValue | null>(null);
 
 export function ActivitiesProvider({ children }: PropsWithChildren) {
-  const [activities, setActivities] = useState<SavedActivity[]>([]);
-  const [ready, setReady] = useState(false);
+  const { usuario, sesion } = useSesion();
+  const owner = usuario && sesion && BASE_URL ? activityAccountKey(BASE_URL, usuario.id) : null;
+  // Changing account remounts local state before any of the previous account's data can render.
+  return <AccountActivitiesProvider key={owner ?? "signed-out"} owner={owner}>{children}</AccountActivitiesProvider>;
+}
+
+function AccountActivitiesProvider({ children, owner }: PropsWithChildren<{ owner: string | null }>) {
+  const [snapshot, setSnapshot] = useState<ActivitiesSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const saving = useRef(false);
 
   useEffect(() => {
+    if (!owner) return;
     let active = true;
-    AsyncStorage.getItem(STORAGE_KEY).then((value) => {
-      const saved = value ? JSON.parse(value) : [];
-      if (!Array.isArray(saved)) throw new Error("Invalid activities");
-      if (active) { setActivities(saved); setReady(true); }
-    }).catch(() => {
-      if (active) setError("No se pudieron cargar las actividades. Vuelve a abrir la aplicación para intentarlo de nuevo.");
-    });
+    getActivitiesRepository()
+      .then((repository) => repository.load(owner))
+      .then((next) => { if (active) setSnapshot(next); })
+      .catch(() => {
+        if (active) setError("No se pudieron cargar tus actividades. Intenta de nuevo.");
+      });
     return () => { active = false; };
-  }, []);
+  }, [owner, attempt]);
+
+  function reload() {
+    setSnapshot(null);
+    setError(null);
+    setAttempt((value) => value + 1);
+  }
 
   async function addActivity(activity: Omit<SavedActivity, "id">) {
-    if (!ready || saving.current) throw new Error("Activities unavailable");
+    if (!owner || !snapshot || saving.current) throw new Error("Activities unavailable");
     saving.current = true;
     try {
-      const next = [...activities, { ...activity, id: `${Date.now()}-${Math.random().toString(36).slice(2)}` }];
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      setActivities(next);
+      const repository = await getActivitiesRepository();
+      setSnapshot(await repository.add(owner, activity));
     } finally { saving.current = false; }
   }
 
-  return <ActivitiesContext.Provider value={{ activities, ready, error, addActivity }}>{children}</ActivitiesContext.Provider>;
+  return (
+    <ActivitiesContext.Provider value={{
+      activities: snapshot?.activities ?? [], ready: snapshot !== null, error,
+      reload, addActivity,
+    }}>
+      {children}
+    </ActivitiesContext.Provider>
+  );
 }
 
 export function useActivities() {

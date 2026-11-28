@@ -1,56 +1,220 @@
-# Welcome to your Expo app 👋
+﻿# Plan-Z
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplicación móvil de actividades con Expo SDK 58, React Native y TypeScript
+Las cuentas se autentican con Django y las actividades se guardan en SQLite
+localmente en el celular
 
-## Get started
+## Requisitos
 
-1. Install dependencies
+- Node.js de la rama 22, versión 22.13 o posterior. Versión utilizada: 22.22.3.
+- npm, incluido con Node.js. El proyecto utiliza `package-lock.json`.
+- Celular Android o iOS con Expo Go compatible con SDK 58 o una compilación de
+  desarrollo compatible con las dependencias del proyecto.
+- Computadora y celular en la misma Wi-Fi para abrir Expo por red local.
+- Python 3.11 y la carpeta `Plan-Z-backend` si se ejecutará Django localmente, actualmente funciona con un server en python anyware
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Comprueba la instalación:
 
 ```bash
-npm run reset-project
+node --version
+npm --version
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Si usas NVM y aparece `No active Node.js version is configured`, activa la
+versión instalada; por ejemplo, `nvm use 22.22.3`.
 
-### Other setup steps
+## Ejecutar con PythonAnywhere
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Abre una terminal en la carpeta `Plan-Z` y ejecuta:
 
-## Learn more
+```bash
+npm ci
+npm run start:remoto
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+Este comando utiliza el backend configurado en:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```text
+https://inventarioqr307.pythonanywhere.com
+```
 
-## Join the community
+Mantén abierta la terminal y escanea el QR con Expo Go. En iOS físico, Expo CLI
+y Expo Go deben utilizar la misma cuenta de Expo; puedes iniciar sesión en el
+CLI con `npx expo login`.
 
-Join our community of developers creating universal apps.
+Crea tu cuenta desde **¿Quieres una cuenta?** y luego inicia sesión. No hay
+credenciales de prueba predefinidas. Esta opción no requiere ejecutar Django
+ni configurar su clave secreta en tu computadora.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## URLs y variables de entorno de la app
+
+| Comando                | Backend                                            |
+| ---------------------- | -------------------------------------------------- |
+| `npm run start:local`  | `http://192.168.1.70:8000`                         |
+| `npm run start:remoto` | `https://inventarioqr307.pythonanywhere.com`       |
+| `npm start`            | Usa `EXPO_PUBLIC_API_URL` del entorno o de `.env`. |
+
+Los comandos `start:local` y `start:remoto` establecen la URL para esa ejecución
+mediante `scripts/start-expo.js`. No necesitas crear o editar `.env` para usarlos.
+Para alternar entre servidores, detén Expo con **Ctrl+C**, ejecuta el otro comando
+y vuelve a cargar la app.
+
+Si prefieres `npm start`, crea un `.env` junto a `package.json` con una sola
+asignación de esta variable:
+
+```dotenv
+EXPO_PUBLIC_API_URL=https://inventarioqr307.pythonanywhere.com
+```
+
+Para el backend local, el valor sería:
+
+```dotenv
+EXPO_PUBLIC_API_URL=http://192.168.1.70:8000
+```
+
+La URL no debe terminar en `/` ni incluir `/api/`: el servicio agrega rutas como
+`/api/login/`. Si ya existe `.env`, revisa su contenido en lugar de sobrescribirlo.
+Después de cambiar la variable, recarga completamente la app.
+
+**No se necesita una API key adicional en la app.** El usuario y contraseña
+registrados permiten obtener los tokens JWT. `DJANGO_SECRET_KEY` pertenece al
+backend: no la incluyas en la app ni en variables `EXPO_PUBLIC_`, cuyos valores
+son visibles en el código compilado.
+
+## Ejecutar con Django local
+
+Se necesitan dos terminales: una para Django y otra para Expo. Los comandos de
+inicio de la app no arrancan Django automáticamente.
+
+### Terminal del backend
+
+Desde PowerShell, abre la carpeta del backend. En este equipo está junto a
+`Plan-Z`:
+
+```powershell
+cd ..\Plan-Z-backend
+```
+
+Si todavía no existe el entorno virtual, créalo e instala las dependencias:
+
+```powershell
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Si ya existe `venv`, reutilízalo. Para una instalación nueva, crea `.env` junto
+a `manage.py` tomando como referencia el `.env.example` del backend. Si ya existe
+el archivo, conserva su clave y revisa solo los valores necesarios.
+
+| Variable del backend | Configuración local                                      |
+| -------------------- | -------------------------------------------------------- |
+| `DJANGO_SECRET_KEY`  | Clave propia de Django; no se comparte con la app móvil. |
+| `DEBUG`              | `True`                                                   |
+| `ALLOWED_HOSTS`      | `localhost,127.0.0.1,192.168.1.70`                       |
+
+Para generar una clave en una instalación nueva:
+
+```powershell
+.\venv\Scripts\python.exe -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Copia el resultado entre comillas simples en el `.env` del backend:
+
+```dotenv
+DJANGO_SECRET_KEY='PEGA_AQUI_TU_CLAVE_GENERADA'
+DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1,192.168.1.70
+```
+
+Después prepara la base de datos e inicia el servidor:
+
+```powershell
+.\venv\Scripts\python.exe manage.py migrate
+.\venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
+```
+
+### Terminal de la app
+
+Dentro de la carpeta `Plan-Z`, ejecuta:
+
+```bash
+npm ci
+npm run start:local
+```
+
+Abre el QR en el celular y mantén ambos procesos ejecutándose. La computadora
+debe permitir conexiones al puerto 8000 y al puerto que indique Expo, normalmente 8081. El celular debe tener acceso a la computadora a través de la Wi-Fi.
+
+### Si cambia la dirección IP
+
+Ejecuta `ipconfig` en Windows y consulta la IPv4 del adaptador Wi-Fi. La IP
+`192.168.1.70` es la configurada en el proyecto; puede cambiar en otra red o equipo.
+
+Actualiza la URL de `start:local` en `package.json` y `ALLOWED_HOSTS` en el `.env`
+del backend. Si usas `npm start`, actualiza también el `.env` de la app. Reinicia
+los procesos correspondientes.
+
+En el celular, `localhost` y `127.0.0.1` apuntan al propio celular; para acceder al
+backend de la computadora se usa su IP de red. PythonAnywhere utiliza su dominio
+HTTPS y no depende de esa IP local.
+
+## Comprobar que funciona
+
+1. Registra una cuenta en el servidor elegido e inicia sesión.
+2. Desde Inicio, toca el botón verde **+**.
+3. Escribe un título, elige una fecha de hoy en adelante y selecciona la hora.
+4. Selecciona lista, recurrencia y recordatorio, y pulsa **Guardar actividad**.
+5. Revisa la actividad en la fecha correspondiente de Inicio.
+6. Cierra y vuelve a abrir la app con conexión para comprobar que permanece.
+
+Las cuentas de Django local y PythonAnywhere son independientes. Las actividades
+locales también se separan por cuenta y URL del servidor.
+
+## Almacenamiento y alcance actual
+
+- `src/storage/activities.ts` abre `plan-z.db` en el celular.
+- `src/storage/activities-repository.ts` contiene el esquema y las consultas SQL.
+- `src/utils/sesion.ts` almacena los tokens mediante SecureStore.
+- La base SQLite se crea en el almacenamiento de la app, no en la carpeta `src`.
+- Cerrar sesión conserva las actividades; otra cuenta consulta sus propios datos.
+- El arranque todavía verifica la sesión con Django. La sincronización entre
+  dispositivos, la entrada por voz y las notificaciones siguen pendientes.
+- Las actividades se consultan desde Inicio; Calendario muestra la cuadrícula
+  mensual, pero todavía no muestra las actividades guardadas.
+
+## Verificación del proyecto
+
+```bash
+npm run lint
+npx tsc --noEmit
+```
+
+Lint y TypeScript aún reportan incidencias anteriores en componentes de plantilla
+y tema; revisa la salida de los comandos.
+
+## Problemas frecuentes
+
+| Situación                                        | Qué revisar                                                                            |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `Network request failed` con Django local        | Que escuche en `0.0.0.0:8000`; revisa IP, Wi-Fi y firewall.                            |
+| `DisallowedHost` o HTTP 400 relacionado con Host | Agrega la IP a `ALLOWED_HOSTS` del backend.                                            |
+| El QR no abre el proyecto                        | Versión compatible de Expo Go, red y puerto de Expo; en iOS físico, la cuenta de Expo. |
+| Registro o login falla en PythonAnywhere         | Lee el mensaje del servidor y usa una cuenta registrada en ese backend.                |
+| GET a `/api/login/` devuelve HTTP 405            | Esa ruta espera POST; abrirla en un navegador no inicia sesión.                        |
+
+Puedes transmitir opciones adicionales a Expo, por ejemplo:
+
+```bash
+npm run start:remoto -- --android
+```
+
+## Documentación
+
+La [documentación funcional en PDF](output/pdf/Documentacion_Plan_Z.pdf) incluye
+las funciones desarrolladas, sus archivos y líneas y una guía para capturas.
+El PDF corresponde a una versión anterior que todavía incluía las pruebas de
+almacenamiento; esos archivos y su comando ya se eliminaron del proyecto.
+
+Referencias oficiales: [variables de entorno de Expo](https://docs.expo.dev/guides/environment-variables/),
+[ejecución del proyecto](https://docs.expo.dev/get-started/start-developing/) y
+[servidor de desarrollo de Django](https://docs.djangoproject.com/en/5.2/ref/django-admin/#runserver).
