@@ -32,6 +32,7 @@ export type LoginDatos = {
 async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {},
+  formatError?: (data: unknown) => string,
 ): Promise<T> {
   if (!BASE_URL) {
     throw new Error("No está configurada EXPO_PUBLIC_API_URL");
@@ -49,6 +50,10 @@ async function apiRequest<T>(
   const data: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
+    if (formatError) {
+      throw new ApiError(formatError(data), response.status);
+    }
+
     let mensaje = `Error HTTP ${response.status}`;
 
     if (data && typeof data === "object") {
@@ -69,12 +74,36 @@ async function apiRequest<T>(
   return data as T;
 }
 
+function mensajeErrorRegistro(data: unknown): string {
+  const mensajes: string[] = [];
+
+  if (data && typeof data === "object") {
+    if ("username" in data) {
+      const detalle = String(data.username);
+      mensajes.push(
+        /already (?:exists|taken|in use|registered)|unique|ya (?:existe|está en uso|está registrado)/i.test(detalle)
+          ? "Ese nombre de usuario ya está en uso."
+          : "Revisa el nombre de usuario e inténtalo de nuevo.",
+      );
+    }
+    if ("password" in data) {
+      mensajes.push("La contraseña no cumple los requisitos de seguridad. Prueba con una más larga y difícil de adivinar.");
+    }
+    if ("email" in data) {
+      mensajes.push("Revisa el correo electrónico e inténtalo de nuevo.");
+    }
+  }
+
+  return mensajes.join("\n") || "No se pudo crear la cuenta. Inténtalo de nuevo.";
+}
+
 // Registrar usuario
 export async function registrarUsuario(datos: RegistroDatos): Promise<Usuario> {
-  return apiRequest<Usuario>("/api/register/", {
-    method: "POST",
-    body: JSON.stringify(datos),
-  });
+  return apiRequest<Usuario>(
+    "/api/register/",
+    { method: "POST", body: JSON.stringify(datos) },
+    mensajeErrorRegistro,
+  );
 }
 
 // Iniciar sesión

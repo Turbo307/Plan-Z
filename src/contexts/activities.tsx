@@ -9,6 +9,7 @@ import type { SavedActivity } from "@/utils/activity";
 type ActivitiesContextValue = {
   activities: SavedActivity[];
   ready: boolean;
+  refreshing: boolean;
   error: string | null;
   reload: () => void;
   addActivity: (activity: Omit<SavedActivity, "id">) => Promise<void>;
@@ -26,6 +27,7 @@ function AccountActivitiesProvider({ children, owner }: PropsWithChildren<{ owne
   const [snapshot, setSnapshot] = useState<ActivitiesSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const saving = useRef(false);
 
   useEffect(() => {
@@ -36,12 +38,16 @@ function AccountActivitiesProvider({ children, owner }: PropsWithChildren<{ owne
       .then((next) => { if (active) setSnapshot(next); })
       .catch(() => {
         if (active) setError("No se pudieron cargar tus actividades. Intenta de nuevo.");
+      })
+      .finally(() => {
+        if (active) setRefreshing(false);
       });
     return () => { active = false; };
   }, [owner, attempt]);
 
   function reload() {
-    setSnapshot(null);
+    if (!owner || refreshing) return;
+    setRefreshing(true);
     setError(null);
     setAttempt((value) => value + 1);
   }
@@ -58,7 +64,7 @@ function AccountActivitiesProvider({ children, owner }: PropsWithChildren<{ owne
   return (
     <ActivitiesContext.Provider value={{
       activities: snapshot?.activities ?? [], ready: snapshot !== null, error,
-      reload, addActivity,
+      reload, refreshing, addActivity,
     }}>
       {children}
     </ActivitiesContext.Provider>

@@ -6,7 +6,7 @@ import { useAppTheme } from "@/contexts/app-theme";
 export default function ActivitiesStorageNotice() {
   const { ready, error, reload } = useActivities();
   const { colors } = useAppTheme();
-  if (ready) return null;
+  if (ready && !error) return null;
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>

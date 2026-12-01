@@ -1,10 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -17,12 +19,17 @@ import { obtenerPerfil, type Usuario } from "@/services/api";
 import { obtenerAccessToken } from "@/utils/sesion";
 
 export default function AjustesScreen() {
-  const { colors } = useAppTheme();
+  const { darkMode, setDarkMode, colors } = useAppTheme();
   const { cerrarSesion: finalizarSesion } = useSesion();
 
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
+
+  function cambiarTema() {
+    setDarkMode((actual) => !actual);
+    void Haptics.selectionAsync().catch(() => {});
+  }
 
   // Consultar el perfil al entrar a Ajustes
   const cargarPerfil = useCallback(async () => {
@@ -77,11 +84,24 @@ export default function AjustesScreen() {
       edges={["top", "left", "right"]}
       style={[styles.container, { backgroundColor: colors.background }]}
     >
+      <StatusBar barStyle={darkMode ? "light-content" : "dark-content"} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <Ionicons name="settings-outline" size={28} color={colors.forest} />
 
           <Text style={[styles.title, { color: colors.text }]}>Ajustes</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={darkMode ? "Activar modo claro" : "Activar modo oscuro"}
+            onPress={cambiarTema}
+            style={[styles.themeButton, { backgroundColor: colors.surface }]}
+          >
+            <Ionicons
+              name={darkMode ? "sunny-outline" : "moon-outline"}
+              size={23}
+              color={colors.text}
+            />
+          </Pressable>
         </View>
 
         <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
@@ -132,7 +152,6 @@ export default function AjustesScreen() {
             styles.button,
             {
               backgroundColor: colors.surface,
-              borderWidth: 1,
               borderColor: colors.border,
             },
           ]}
@@ -161,8 +180,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   title: {
+    flex: 1,
     fontSize: 28,
     fontWeight: "bold",
+  },
+  themeButton: {
+    padding: 12,
+    borderRadius: 14,
   },
   subtitle: {
     fontSize: 15,
@@ -189,6 +213,7 @@ const styles = StyleSheet.create({
   button: {
     padding: 16,
     borderRadius: 14,
+    borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

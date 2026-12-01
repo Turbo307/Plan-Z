@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import {
   AppState,
   Pressable,
+  RefreshControl,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -86,8 +87,8 @@ function formatDate(date: Date): string {
 }
 
 export default function HomeScreen() {
-  const { darkMode, setDarkMode, colors } = useAppTheme();
-  const { activities: savedActivities } = useActivities();
+  const { darkMode, colors } = useAppTheme();
+  const { activities: savedActivities, refreshing, reload } = useActivities();
   const { usuario } = useSesion();
 
   // fecha actual del dispositivo
@@ -148,11 +149,6 @@ export default function HomeScreen() {
     year: "numeric",
   });
 
-  const selectedDayLabel = selectedDate.toLocaleDateString("es-MX", {
-    weekday: "long",
-    day: "numeric",
-  });
-
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
@@ -164,6 +160,18 @@ export default function HomeScreen() {
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setToday(new Date());
+              reload();
+            }}
+            tintColor={colors.forest}
+            colors={[colors.forest]}
+            progressBackgroundColor={colors.surface}
+          />
+        }
       >
         {/* encabezado */}
         <View style={styles.header}>
@@ -187,16 +195,6 @@ export default function HomeScreen() {
               {formatDate(today)}
             </Text>
           </View>
-          <Pressable
-            onPress={() => setDarkMode(!darkMode)}
-            style={[styles.iconButton, { backgroundColor: colors.surface }]}
-          >
-            <Ionicons
-              name={darkMode ? "sunny-outline" : "moon-outline"}
-              size={23}
-              color={colors.text}
-            />
-          </Pressable>
         </View>
 
         <ActivitiesStorageNotice />
@@ -551,11 +549,6 @@ const styles = StyleSheet.create({
 
   dateText: {
     fontSize: 14,
-  },
-
-  iconButton: {
-    padding: 12,
-    borderRadius: 14,
   },
 
   calendarCard: {

@@ -1,14 +1,17 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
     ActivityIndicator,
     Alert,
+    KeyboardAvoidingView,
+    Platform,
     Pressable,
+    ScrollView,
     StyleSheet,
     Text,
     TextInput,
-    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -42,8 +45,11 @@ export default function LoginScreen() {
       // guarda los JWT en el dispositivo
       await guardarSesion(tokens);
 
-      // mostrar resultado
-      Alert.alert("Bienvenido", "Inicio de sesión exitoso");
+      // La respuesta háptica no debe impedir un inicio de sesión exitoso.
+      const feedback = Platform.OS === "android"
+        ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm)
+        : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void feedback.catch(() => {});
     } catch (error) {
       Alert.alert(
         "Error al iniciar sesión",
@@ -58,63 +64,74 @@ export default function LoginScreen() {
     <SafeAreaView
       style={[styles.container, { backgroundColor: colors.background }]}
     >
-      <View style={styles.content}>
-        <MaterialCommunityIcons
-          name="fruit-citrus"
-          size={80}
-          color={colors.green}
-        />
-
-        <Text style={[styles.title, { color: colors.text }]}>PLAN-Z</Text>
-
-        <TextInput
-          style={[
-            styles.input,
-            {
-              backgroundColor: colors.surface,
-              color: colors.text,
-              borderColor: colors.border,
-            },
-          ]}
-          placeholder="Nombre de usuario"
-          placeholderTextColor={colors.secondaryText}
-          value={username}
-          onChangeText={setUsername}
-          autoCapitalize="none"
-        />
-
-        <TextInput
-          style={[
-            styles.input,
-            {
-              backgroundColor: colors.surface,
-              color: colors.text,
-              borderColor: colors.border,
-            },
-          ]}
-          placeholder="Contraseña"
-          placeholderTextColor={colors.secondaryText}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
-
-        <Pressable
-          style={[styles.button, { backgroundColor: colors.forest }]}
-          onPress={login}
-          disabled={cargando}
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
         >
-          {cargando ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.buttonText}>Iniciar sesión</Text>
-          )}
-        </Pressable>
+          <MaterialCommunityIcons
+            name="fruit-citrus"
+            size={80}
+            color={colors.green}
+          />
 
-        <Pressable onPress={() => router.push("/registro")}>
-          <Text>¿Quieres una cuenta?</Text>
-        </Pressable>
-      </View>
+          <Text style={[styles.title, { color: colors.text }]}>PLAN-Z</Text>
+
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.surface,
+                color: colors.text,
+                borderColor: colors.border,
+              },
+            ]}
+            placeholder="Nombre de usuario"
+            placeholderTextColor={colors.secondaryText}
+            value={username}
+            onChangeText={setUsername}
+            autoCapitalize="sentences"
+            autoCorrect={false}
+          />
+
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.surface,
+                color: colors.text,
+                borderColor: colors.border,
+              },
+            ]}
+            placeholder="Contraseña"
+            placeholderTextColor={colors.secondaryText}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+
+          <Pressable
+            style={[styles.button, { backgroundColor: colors.forest }]}
+            onPress={login}
+            disabled={cargando}
+          >
+            {cargando ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.buttonText}>Iniciar sesión</Text>
+            )}
+          </Pressable>
+
+          <Pressable onPress={() => router.push("/registro")}>
+            <Text>¿Quieres una cuenta?</Text>
+          </Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -122,9 +139,11 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: "center",
   },
   content: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingVertical: 24,
     paddingHorizontal: 30,
     alignItems: "center",
     gap: 18,

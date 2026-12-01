@@ -1,9 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
     ActivityIndicator,
     Alert,
+    KeyboardAvoidingView,
+    Platform,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -13,134 +16,171 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAppTheme } from "@/contexts/app-theme";
-import { registrarUsuario } from "@/services/api";
+import { useSesion } from "@/contexts/sesion";
+import { ApiError, iniciarSesion, registrarUsuario } from "@/services/api";
 
 export default function RegistroScreen() {
   const { colors } = useAppTheme();
+  const { iniciarSesion: guardarSesion } = useSesion();
 
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [cargando, setCargando] = useState(false);
 
   const registrar = async () => {
-    if (!username.trim() || !email.trim() || !password) {
+    if (!username.trim() || !email.trim() || !password || !confirmPassword) {
       Alert.alert("Aviso", "Completa todos los campos");
       return;
     }
 
+    if (password !== confirmPassword) {
+      Alert.alert("Aviso", "Las contraseñas no coinciden");
+      return;
+    }
+
     setCargando(true);
+    let cuentaCreada = false;
 
     try {
-      //envia los datos al backend Django
       const usuario = await registrarUsuario({
         username: username.trim(),
         email: email.trim(),
         password,
       });
-
-      Alert.alert(
-        "Registro exitoso",
-        `Bienvenido ${usuario.username}. Ya puedes iniciar sesión.`,
-        [
-          {
-            text: "Iniciar sesión",
-            onPress: () => router.replace("/login"),
-          },
-        ],
-      );
+      cuentaCreada = true;
+      const tokens = await iniciarSesion({ username: usuario.username, password });
+      await guardarSesion(tokens);
     } catch (error) {
-      Alert.alert(
-        "Error al registrarse",
-        error instanceof Error
-          ? error.message
-          : "No se pudo registrar el usuario",
-      );
+      if (cuentaCreada) {
+        router.replace("/login");
+        Alert.alert(
+          "No se pudo iniciar sesión",
+          "Tu cuenta se creó. Intenta iniciar sesión con tus credenciales.",
+        );
+      } else {
+        Alert.alert(
+          "Error al registrarse",
+          error instanceof ApiError
+            ? error.message
+            : "No se pudo crear la cuenta. Inténtalo de nuevo.",
+        );
+      }
+      return;
     } finally {
       setCargando(false);
     }
+
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
   };
 
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: colors.background }]}
     >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <Ionicons name="person-add-outline" size={65} color={colors.forest} />
-
-        <Text style={[styles.title, { color: colors.text }]}>Crear cuenta</Text>
-
-        <TextInput
-          style={[
-            styles.input,
-            {
-              backgroundColor: colors.surface,
-              color: colors.text,
-              borderColor: colors.border,
-            },
-          ]}
-          placeholder="Nombre de usuario"
-          placeholderTextColor={colors.secondaryText}
-          value={username}
-          onChangeText={setUsername}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-
-        <TextInput
-          style={[
-            styles.input,
-            {
-              backgroundColor: colors.surface,
-              color: colors.text,
-              borderColor: colors.border,
-            },
-          ]}
-          placeholder="Correo electrónico"
-          placeholderTextColor={colors.secondaryText}
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-
-        <TextInput
-          style={[
-            styles.input,
-            {
-              backgroundColor: colors.surface,
-              color: colors.text,
-              borderColor: colors.border,
-            },
-          ]}
-          placeholder="Contraseña"
-          placeholderTextColor={colors.secondaryText}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
-
-        <Pressable
-          style={[styles.button, { backgroundColor: colors.forest }]}
-          onPress={registrar}
-          disabled={cargando}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
         >
-          {cargando ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.buttonText}>Registrarse</Text>
-          )}
-        </Pressable>
+          <Ionicons name="person-add-outline" size={65} color={colors.forest} />
 
-        <Pressable onPress={() => router.replace("/login")} disabled={cargando}>
-          <Text style={{ color: colors.forest, fontSize: 15 }}>
-            Inicia sesión
-          </Text>
-        </Pressable>
-      </ScrollView>
+          <Text style={[styles.title, { color: colors.text }]}>Crear cuenta</Text>
+
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.surface,
+                color: colors.text,
+                borderColor: colors.border,
+              },
+            ]}
+            placeholder="Nombre de usuario"
+            placeholderTextColor={colors.secondaryText}
+            value={username}
+            onChangeText={setUsername}
+            autoCapitalize="sentences"
+            autoCorrect={false}
+          />
+
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.surface,
+                color: colors.text,
+                borderColor: colors.border,
+              },
+            ]}
+            placeholder="Correo electrónico"
+            placeholderTextColor={colors.secondaryText}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.surface,
+                color: colors.text,
+                borderColor: colors.border,
+              },
+            ]}
+            placeholder="Contraseña"
+            placeholderTextColor={colors.secondaryText}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.surface,
+                color: colors.text,
+                borderColor: colors.border,
+              },
+            ]}
+            placeholder="Confirmar contraseña"
+            accessibilityLabel="Confirmar contraseña"
+            placeholderTextColor={colors.secondaryText}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+
+          <Pressable
+            style={[styles.button, { backgroundColor: colors.forest }]}
+            onPress={registrar}
+            disabled={cargando}
+          >
+            {cargando ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.buttonText}>Registrarse</Text>
+            )}
+          </Pressable>
+
+          <Pressable onPress={() => router.replace("/login")} disabled={cargando}>
+            <Text style={{ color: colors.forest, fontSize: 15 }}>
+              Inicia sesión
+            </Text>
+          </Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

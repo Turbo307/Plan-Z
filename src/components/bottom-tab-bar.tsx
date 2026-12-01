@@ -1,7 +1,8 @@
 import { useAppTheme } from "@/contexts/app-theme";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 const icons: Record<string, React.ComponentProps<typeof Ionicons>["name"]> = {
   index: "home-outline",
@@ -51,6 +52,11 @@ export default function BottomTabBar({
             }
             style={styles.item}
             onPress={() => {
+              const feedback = Platform.OS === "android"
+                ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Frequent_Tick)
+                : Haptics.selectionAsync();
+              void feedback.catch(() => {});
+
               const event = emitter.emit({
                 type: "tabPress",
                 target: route.key,

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
     AppState,
     Pressable,
+    RefreshControl,
     ScrollView,
     StatusBar,
     StyleSheet,
@@ -11,7 +12,11 @@ import {
 
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
+import ActivitiesStorageNotice from "@/components/activities-storage-notice";
+import { useActivities } from "@/contexts/activities";
 import { useAppTheme } from "@/contexts/app-theme";
+import { dateKey, occursOn } from "@/utils/activity";
+import { formatTime } from "@/utils/time";
 
 
 const DAYS = ["L", "M", "X", "J", "V", "S", "D"];
@@ -72,7 +77,8 @@ function addMonths(date: Date, amount: number): Date {
 }
 
 export default function CalendarioScreen() {
-  const { darkMode, setDarkMode, colors } = useAppTheme();
+  const { darkMode, colors } = useAppTheme();
+  const { activities, ready, refreshing, reload } = useActivities();
   const [today, setToday] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => new Date());
 
@@ -84,11 +90,14 @@ export default function CalendarioScreen() {
     year: "numeric",
   });
 
-  const selectedDateLabel = selectedDate.toLocaleDateString("es-MX", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  const weekStart = selectedDate.getDate() - (selectedDate.getDay() + 6) % 7;
+  const weekActivities = Array.from({ length: 7 }, (_, day) => {
+    const date = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), weekStart + day, 12);
+    return activities
+      .filter((activity) => occursOn(activity, date))
+      .sort((a, b) => a.time.localeCompare(b.time))
+      .map((activity) => ({ activity, date }));
+  }).flat();
   function formatDate(date: Date): string {
     return date.toLocaleDateString("es-MX", {
       weekday: "long",
@@ -130,6 +139,18 @@ export default function CalendarioScreen() {
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setToday(new Date());
+              reload();
+            }}
+            tintColor={colors.forest}
+            colors={[colors.forest]}
+            progressBackgroundColor={colors.surface}
+          />
+        }
       >
         {/* encabezado */}
         <View style={styles.header}>
@@ -156,16 +177,6 @@ export default function CalendarioScreen() {
             </Text>
           </View>
 
-          <Pressable
-            onPress={() => setDarkMode(!darkMode)}
-            style={[styles.iconButton, { backgroundColor: colors.surface }]}
-          >
-            <Ionicons
-              name={darkMode ? "sunny-outline" : "moon-outline"}
-              size={23}
-              color={colors.text}
-            />
-          </Pressable>
         </View>
 
         {/* calendario mensual */}
@@ -295,32 +306,31 @@ export default function CalendarioScreen() {
           </Text>
         </View>
 
-        {/* actividades vacias */}
-        <View
-          style={[
-            styles.emptyCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <Ionicons
-            name="calendar-clear-outline"
-            size={36}
-            color={colors.secondaryText}
-          />
-
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>
-            Sin actividades
-          </Text>
-
-          <Text
-            style={[styles.emptyDescription, { color: colors.secondaryText }]}
+        <ActivitiesStorageNotice />
+        {weekActivities.map(({ activity, date }) => (
+          <View
+            key={`${activity.id}-${dateKey(date)}`}
+            style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
           >
-            No tienes actividades registradas para la semana.
-          </Text>
-        </View>
+            <View style={styles.summaryText}>
+              <Text style={[styles.summaryTitle, { color: colors.text }]}>{activity.title}</Text>
+              <Text style={[styles.summaryDescription, { color: colors.secondaryText }]}>
+                {formatDate(date)} · {formatTime(activity.time)}
+              </Text>
+            </View>
+          </View>
+        ))}
+        {ready && weekActivities.length === 0 && (
+          <View
+            style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          >
+            <Ionicons name="calendar-clear-outline" size={36} color={colors.secondaryText} />
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>Sin actividades</Text>
+            <Text style={[styles.emptyDescription, { color: colors.secondaryText }]}>
+              No tienes actividades registradas para la semana.
+            </Text>
+          </View>
+        )}
 
         {/* mensaje de organizacion */}
         <View
@@ -418,11 +428,6 @@ const styles = StyleSheet.create({
 
   subtitle: {
     fontSize: 14,
-  },
-
-  iconButton: {
-    padding: 12,
-    borderRadius: 14,
   },
 
   calendarCard: {
