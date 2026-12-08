@@ -10,7 +10,10 @@ export type SavedActivity = {
   reminder: typeof REMINDERS[number];
   recurrence: typeof RECURRENCES[number];
   list: typeof LISTS[number];
+  trackingStart: string;
 };
+
+export type NewActivity = Omit<SavedActivity, "id" | "trackingStart">;
 
 export function dateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;

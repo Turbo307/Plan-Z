@@ -180,17 +180,42 @@ locales también se separan por cuenta y URL del servidor.
 - El arranque todavía verifica la sesión con Django. La sincronización entre
   dispositivos, la entrada por voz y las notificaciones siguen pendientes.
 - Las actividades se consultan desde Inicio; Calendario muestra la cuadrícula
-  mensual, pero todavía no muestra las actividades guardadas.
+  mensual, las actividades de la semana seleccionada y su dashboard de constancia.
+
+## Palomitas y constancia semanal
+
+- En Inicio y Calendario, toca la casilla de una actividad para marcarla como
+  realizada o deshacer la palomita. El estado se guarda por cuenta, actividad y
+  fecha: completar una actividad diaria no completa los demás días.
+- En Calendario, toca cualquier día para elegir su semana de lunes a domingo.
+  El dashboard debajo del calendario muestra el porcentaje general y por
+  categoría (Personal, Escuela y Trabajo), con el detalle de actividades realizadas.
+  Las flechas del dashboard permiten cambiar de semana, incluso entre meses o años.
+- El porcentaje es `realizadas / (realizadas + no realizadas) × 100`. Una actividad
+  sin palomita pasa a no realizada al terminar su día. Las pendientes de hoy y las
+  futuras no reducen el porcentaje; sin actividades evaluadas se muestra `—`.
+- Las fechas futuras tienen la casilla deshabilitada. Puedes completar una fecha
+  anterior que ya tenga seguimiento; se contabiliza en su semana programada.
+- La base se migra automáticamente sin borrar las actividades existentes. Su
+  seguimiento empieza el día de la migración (o en su fecha inicial, si es futura).
+  Los días previos aparecen como «Sin seguimiento anterior» y no cuentan como fallos.
+- Al abrir o recargar, se generan los días transcurridos desde el último seguimiento,
+  aunque no se haya abierto la app. Se conserva una copia del título y categoría
+  de cada fecha ya registrada. El almacenamiento continúa siendo local al dispositivo.
 
 ## Verificación del proyecto
 
 ```bash
 npm run lint
 npx tsc --noEmit
+npm run test:activities
 ```
 
 Lint y TypeScript aún reportan incidencias anteriores en componentes de plantilla
 y tema; revisa la salida de los comandos.
+Las pruebas de actividades usan SQLite real mediante `node:sqlite` de Node 22 y
+cubren migración, persistencia, separación por cuenta, recurrencias, porcentajes
+y el renderizado del dashboard y las casillas, sin instalar dependencias adicionales.
 
 ## Problemas frecuentes
 

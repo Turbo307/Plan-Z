@@ -4,9 +4,13 @@ import { useActivities } from "@/contexts/activities";
 import { useAppTheme } from "@/contexts/app-theme";
 
 export default function ActivitiesStorageNotice() {
-  const { ready, error, reload } = useActivities();
+  const { ready, error, reload, completionError } = useActivities();
   const { colors } = useAppTheme();
-  if (ready && !error) return null;
+  if (ready && !error) return completionError ? (
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Text accessibilityRole="alert" style={{ color: colors.text }}>{completionError}</Text>
+    </View>
+  ) : null;
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>

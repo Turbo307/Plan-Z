@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import {
-    AppState,
     Pressable,
     RefreshControl,
     ScrollView,
@@ -12,10 +11,15 @@ import {
 
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { router } from "expo-router";
+import ActivityCompletion from "@/components/activity-completion";
 import ActivitiesStorageNotice from "@/components/activities-storage-notice";
+import WeeklyConstancy from "@/components/weekly-constancy";
 import { useActivities } from "@/contexts/activities";
 import { useAppTheme } from "@/contexts/app-theme";
-import { dateKey, occursOn } from "@/utils/activity";
+import { dateKey } from "@/utils/activity";
+import { occurrencesForDates, occurrenceStatus, weekDates } from "@/utils/activity-progress";
+import { useLocalToday } from "@/hooks/use-local-today";
 import { formatTime } from "@/utils/time";
 
 
@@ -78,8 +82,9 @@ function addMonths(date: Date, amount: number): Date {
 
 export default function CalendarioScreen() {
   const { darkMode, colors } = useAppTheme();
-  const { activities, ready, refreshing, reload } = useActivities();
-  const [today, setToday] = useState(() => new Date());
+  const { activities, occurrences, ready, refreshing, reload } = useActivities();
+  const today = useLocalToday();
+  const todayKey = dateKey(today);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
 
 
@@ -90,14 +95,8 @@ export default function CalendarioScreen() {
     year: "numeric",
   });
 
-  const weekStart = selectedDate.getDate() - (selectedDate.getDay() + 6) % 7;
-  const weekActivities = Array.from({ length: 7 }, (_, day) => {
-    const date = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), weekStart + day, 12);
-    return activities
-      .filter((activity) => occursOn(activity, date))
-      .sort((a, b) => a.time.localeCompare(b.time))
-      .map((activity) => ({ activity, date }));
-  }).flat();
+  const dates = useMemo(() => weekDates(selectedDate), [selectedDate]);
+  const weekActivities = useMemo(() => occurrencesForDates(activities, occurrences, dates), [activities, occurrences, dates]);
   function formatDate(date: Date): string {
     return date.toLocaleDateString("es-MX", {
       weekday: "long",
@@ -107,24 +106,12 @@ export default function CalendarioScreen() {
     });
   }
 
-  // actualizar hoy al regresar a la aplicacion
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        setToday(new Date());
-      }
-    });
-
-    return () => subscription.remove();
-  }, []);
-
   const changeMonth = (amount: number) => {
     setSelectedDate((previous) => addMonths(previous, amount));
   };
 
   const goToToday = () => {
     const current = new Date();
-    setToday(current);
     setSelectedDate(current);
   };
 
@@ -143,7 +130,6 @@ export default function CalendarioScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => {
-              setToday(new Date());
               reload();
             }}
             tintColor={colors.forest}
@@ -247,13 +233,19 @@ export default function CalendarioScreen() {
               const selected = isSameDay(date, selectedDate);
 
               const isToday = isSameDay(date, today);
+              const inWeek = dateKey(date) >= dateKey(dates[0]) && dateKey(date) <= dateKey(dates[6]);
 
               return (
                 <View key={date.toDateString()} style={styles.dayCell}>
                   <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Seleccionar semana de ${formatDate(date)}`}
+                    accessibilityState={{ selected }}
+                    aria-selected={selected}
                     onPress={() => setSelectedDate(date)}
                     style={[
                       styles.dayButton,
+                      inWeek && { backgroundColor: colors.background },
                       selected && {
                         backgroundColor: colors.forest,
                       },
@@ -299,6 +291,13 @@ export default function CalendarioScreen() {
           </View>
         </View>
 
+        <ActivitiesStorageNotice />
+        {ready && (
+          <WeeklyConstancy entries={weekActivities} dates={dates} today={todayKey} onChangeWeek={(direction) => {
+            setSelectedDate((previous) => new Date(previous.getFullYear(), previous.getMonth(), previous.getDate() + direction * 7, 12));
+          }} />
+        )}
+
         {/* fecha seleccionada */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
@@ -306,18 +305,21 @@ export default function CalendarioScreen() {
           </Text>
         </View>
 
-        <ActivitiesStorageNotice />
-        {weekActivities.map(({ activity, date }) => (
+        {weekActivities.map((entry) => (
           <View
-            key={`${activity.id}-${dateKey(date)}`}
+            key={`${entry.activityId}-${entry.date}`}
             style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
           >
             <View style={styles.summaryText}>
-              <Text style={[styles.summaryTitle, { color: colors.text }]}>{activity.title}</Text>
+              <Text style={[styles.summaryTitle, { color: colors.text, textDecorationLine: entry.completedAt !== null ? "line-through" : "none" }]}>{entry.title}</Text>
               <Text style={[styles.summaryDescription, { color: colors.secondaryText }]}>
-                {formatDate(date)} · {formatTime(activity.time)}
+                {entry.date.split("-").reverse().join("/")} · {formatTime(entry.time)} · {entry.list}
+              </Text>
+              <Text style={[styles.summaryDescription, { color: colors.secondaryText }]}>
+                {{ completed: "Realizada", missed: "No realizada", pending: entry.date > todayKey ? "Programada" : "Pendiente", untracked: "Sin seguimiento anterior" }[occurrenceStatus(entry, todayKey)]}
               </Text>
             </View>
+            <ActivityCompletion entry={entry} today={todayKey} />
           </View>
         ))}
         {ready && weekActivities.length === 0 && (
@@ -332,43 +334,14 @@ export default function CalendarioScreen() {
           </View>
         )}
 
-        {/* mensaje de organizacion */}
-        <View
-          style={[
-            styles.summaryCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <View style={styles.summaryIcon}>
-            <Ionicons name="leaf-outline" size={25} color={colors.forest} />
-          </View>
-
-          <View style={styles.summaryText}>
-            <Text style={[styles.summaryTitle, { color: colors.text }]}>
-              Un día a la vez
-            </Text>
-
-            <Text
-              style={[
-                styles.summaryDescription,
-                { color: colors.secondaryText },
-              ]}
-            >
-              info super util proximamente.
-            </Text>
-          </View>
-        </View>
       </ScrollView>
 
       {/* boton flotante */}
       <Pressable
         style={[styles.floatingButton, { backgroundColor: colors.forest }]}
-        onPress={() =>
-          console.log("Nueva actividad para:", selectedDate.toDateString())
-        }
+        accessibilityRole="button"
+        accessibilityLabel="Nueva actividad"
+        onPress={() => router.push({ pathname: "/nueva-actividad", params: { date: dateKey(selectedDate) < todayKey ? todayKey : dateKey(selectedDate) } })}
       >
         <Ionicons name="add" size={32} color="#FFFFFF" />
       </Pressable>

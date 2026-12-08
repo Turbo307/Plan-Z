@@ -1,14 +1,16 @@
 import ActivitiesStorageNotice from "@/components/activities-storage-notice";
+import ActivityCompletion from "@/components/activity-completion";
 import { useActivities } from "@/contexts/activities";
 import { useAppTheme } from "@/contexts/app-theme";
 import { useSesion } from "@/contexts/sesion";
-import { dateKey, occursOn } from "@/utils/activity";
+import { dateKey } from "@/utils/activity";
+import { occurrencesForDates, occurrenceStatus, summarizeOccurrences, type VisibleOccurrence } from "@/utils/activity-progress";
+import { useLocalToday } from "@/hooks/use-local-today";
 import { formatTime } from "@/utils/time";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  AppState,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -30,6 +32,7 @@ type Activity = {
   icon: IconName;
   color: string;
   completed: boolean;
+  occurrence: VisibleOccurrence;
 };
 
 const DAYS = ["L", "M", "X", "J", "V", "S", "D"];
@@ -88,28 +91,18 @@ function formatDate(date: Date): string {
 
 export default function HomeScreen() {
   const { darkMode, colors } = useAppTheme();
-  const { activities: savedActivities, refreshing, reload } = useActivities();
+  const { activities: savedActivities, occurrences, refreshing, reload } = useActivities();
   const { usuario } = useSesion();
 
   // fecha actual del dispositivo
-  const [today, setToday] = useState(() => new Date());
+  const today = useLocalToday();
+  const todayKey = dateKey(today);
 
   // dia seleccionado
   const [selectedDate, setSelectedDate] = useState(() => new Date());
 
   // semana del dia seleccionado
   const week = getWeek(selectedDate);
-
-  // actualizar la fecha real al volver a la aplicacion
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        setToday(new Date());
-      }
-    });
-
-    return () => subscription.remove();
-  }, []);
 
   // cambiar de semana
   const changeWeek = (direction: number) => {
@@ -120,21 +113,21 @@ export default function HomeScreen() {
   const goToToday = () => {
     const current = new Date();
 
-    setToday(current);
     setSelectedDate(current);
   };
 
-  const visibleActivities: Activity[] = savedActivities
-    .filter((activity) => occursOn(activity, selectedDate))
-    .map((activity) => ({
-      id: activity.id,
-      title: activity.title,
-      start: activity.time,
+  const dayOccurrences = useMemo(() => occurrencesForDates(savedActivities, occurrences, [selectedDate]), [savedActivities, occurrences, selectedDate]);
+  const visibleActivities: Activity[] = dayOccurrences
+    .map((entry) => ({
+      id: entry.activityId,
+      title: entry.title,
+      start: entry.time,
       end: "",
-      duration: "Sin duración",
+      duration: `${entry.list} · ${{ completed: "Realizada", missed: "No realizada", pending: entry.date > todayKey ? "Programada" : "Pendiente", untracked: "Sin seguimiento anterior" }[occurrenceStatus(entry, todayKey)]}`,
       icon: "document-text-outline" as IconName,
       color: colors.blue,
-      completed: false,
+      completed: entry.completedAt !== null,
+      occurrence: entry,
     }))
     .sort((a, b) => a.start.localeCompare(b.start));
 
@@ -142,7 +135,11 @@ export default function HomeScreen() {
     (activity) => activity.completed,
   ).length;
 
-  const pending = visibleActivities.length - completed;
+  const daySummary = summarizeOccurrences(dayOccurrences, todayKey);
+  const pastDay = dateKey(selectedDate) < todayKey;
+  const untrackedDay = daySummary.untracked > 0 && daySummary.evaluated === 0 && daySummary.pending === 0;
+  const remainingCount = untrackedDay ? daySummary.untracked : pastDay ? daySummary.missed : daySummary.pending;
+  const remainingLabel = untrackedDay ? "Sin seguimiento" : pastDay ? "No realizadas" : "Pendientes";
 
   const monthLabel = selectedDate.toLocaleDateString("es-MX", {
     month: "long",
@@ -164,7 +161,6 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => {
-              setToday(new Date());
               reload();
             }}
             tintColor={colors.forest}
@@ -366,13 +362,13 @@ export default function HomeScreen() {
             <Ionicons name="time-outline" size={24} color={colors.wood} />
 
             <Text style={[styles.summaryNumber, { color: colors.text }]}>
-              {pending}
+              {remainingCount}
             </Text>
 
             <Text
               style={[styles.summaryLabel, { color: colors.secondaryText }]}
             >
-              Pendientes
+              {remainingLabel}
             </Text>
           </View>
         </View>
@@ -402,7 +398,7 @@ export default function HomeScreen() {
             </View>
           ) : (
             visibleActivities.map((activity) => (
-              <Pressable
+              <View
                 key={activity.id}
                 style={[
                   styles.activityCard,
@@ -411,7 +407,6 @@ export default function HomeScreen() {
                     borderColor: colors.border,
                   },
                 ]}
-                onPress={() => console.log(activity.title)}
               >
                 <View
                   style={[
@@ -447,7 +442,7 @@ export default function HomeScreen() {
 
                 <View style={styles.activityInfo}>
                   <Text
-                    style={[styles.activityTitle, { color: colors.text }]}
+                    style={[styles.activityTitle, { color: colors.text, textDecorationLine: activity.completed ? "line-through" : "none" }]}
                     numberOfLines={1}
                   >
                     {activity.title}
@@ -461,16 +456,12 @@ export default function HomeScreen() {
                       },
                     ]}
                   >
-                    Duración: {activity.duration}
+                    {activity.duration}
                   </Text>
                 </View>
 
-                <Ionicons
-                  name="chevron-forward"
-                  size={18}
-                  color={colors.secondaryText}
-                />
-              </Pressable>
+                <ActivityCompletion entry={activity.occurrence} today={todayKey} />
+              </View>
             ))
           )}
         </View>
