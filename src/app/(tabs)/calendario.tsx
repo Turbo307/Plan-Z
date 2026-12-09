@@ -12,15 +12,14 @@ import {
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import ActivityCompletion from "@/components/activity-completion";
 import ActivitiesStorageNotice from "@/components/activities-storage-notice";
 import WeeklyConstancy from "@/components/weekly-constancy";
 import { useActivities } from "@/contexts/activities";
 import { useAppTheme } from "@/contexts/app-theme";
 import { dateKey } from "@/utils/activity";
-import { occurrencesForDates, occurrenceStatus, weekDates } from "@/utils/activity-progress";
+import { occurrencesForDates, weekDates } from "@/utils/activity-progress";
 import { useLocalToday } from "@/hooks/use-local-today";
-import { formatTime } from "@/utils/time";
+import { selectionTick } from "@/utils/haptics";
 
 
 const DAYS = ["L", "M", "X", "J", "V", "S", "D"];
@@ -298,42 +297,6 @@ export default function CalendarioScreen() {
           }} />
         )}
 
-        {/* fecha seleccionada */}
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Actividades de la semana
-          </Text>
-        </View>
-
-        {weekActivities.map((entry) => (
-          <View
-            key={`${entry.activityId}-${entry.date}`}
-            style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          >
-            <View style={styles.summaryText}>
-              <Text style={[styles.summaryTitle, { color: colors.text, textDecorationLine: entry.completedAt !== null ? "line-through" : "none" }]}>{entry.title}</Text>
-              <Text style={[styles.summaryDescription, { color: colors.secondaryText }]}>
-                {entry.date.split("-").reverse().join("/")} · {formatTime(entry.time)} · {entry.list}
-              </Text>
-              <Text style={[styles.summaryDescription, { color: colors.secondaryText }]}>
-                {{ completed: "Realizada", missed: "No realizada", pending: entry.date > todayKey ? "Programada" : "Pendiente", untracked: "Sin seguimiento anterior" }[occurrenceStatus(entry, todayKey)]}
-              </Text>
-            </View>
-            <ActivityCompletion entry={entry} today={todayKey} />
-          </View>
-        ))}
-        {ready && weekActivities.length === 0 && (
-          <View
-            style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          >
-            <Ionicons name="calendar-clear-outline" size={36} color={colors.secondaryText} />
-            <Text style={[styles.emptyTitle, { color: colors.text }]}>Sin actividades</Text>
-            <Text style={[styles.emptyDescription, { color: colors.secondaryText }]}>
-              No tienes actividades registradas para la semana.
-            </Text>
-          </View>
-        )}
-
       </ScrollView>
 
       {/* boton flotante */}
@@ -341,7 +304,10 @@ export default function CalendarioScreen() {
         style={[styles.floatingButton, { backgroundColor: colors.forest }]}
         accessibilityRole="button"
         accessibilityLabel="Nueva actividad"
-        onPress={() => router.push({ pathname: "/nueva-actividad", params: { date: dateKey(selectedDate) < todayKey ? todayKey : dateKey(selectedDate) } })}
+        onPress={() => {
+          selectionTick();
+          router.push({ pathname: "/nueva-actividad", params: { date: dateKey(selectedDate) < todayKey ? todayKey : dateKey(selectedDate) } });
+        }}
       >
         <Ionicons name="add" size={32} color="#FFFFFF" />
       </Pressable>
@@ -494,76 +460,6 @@ const styles = StyleSheet.create({
 
   legendText: {
     fontSize: 11,
-  },
-
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-  },
-
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-  },
-
-  sectionDate: {
-    fontSize: 12,
-  },
-
-  emptyCard: {
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingVertical: 30,
-    paddingHorizontal: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-
-  emptyDescription: {
-    fontSize: 13,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-
-  summaryCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 18,
-  },
-
-  summaryIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#DCE8C9",
-  },
-
-  summaryText: {
-    flex: 1,
-    gap: 5,
-  },
-
-  summaryTitle: {
-    fontSize: 15,
-    fontWeight: "bold",
-  },
-
-  summaryDescription: {
-    fontSize: 12,
-    lineHeight: 18,
   },
 
   floatingButton: {

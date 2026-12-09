@@ -1,11 +1,17 @@
 import ActivitiesStorageNotice from "@/components/activities-storage-notice";
 import ActivityCompletion from "@/components/activity-completion";
+import ActivityEditTarget from "@/components/activity-edit-target";
 import { useActivities } from "@/contexts/activities";
 import { useAppTheme } from "@/contexts/app-theme";
 import { useSesion } from "@/contexts/sesion";
-import { dateKey } from "@/utils/activity";
-import { occurrencesForDates, occurrenceStatus, summarizeOccurrences, type VisibleOccurrence } from "@/utils/activity-progress";
 import { useLocalToday } from "@/hooks/use-local-today";
+import { dateKey } from "@/utils/activity";
+import {
+  occurrencesForDates,
+  summarizeOccurrences,
+  type VisibleOccurrence,
+} from "@/utils/activity-progress";
+import { selectionTick } from "@/utils/haptics";
 import { formatTime } from "@/utils/time";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -21,15 +27,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-type IconName = React.ComponentProps<typeof Ionicons>["name"];
-
 type Activity = {
   id: number | string;
   title: string;
   start: string;
-  end: string;
-  duration: string;
-  icon: IconName;
+  category: string;
   color: string;
   completed: boolean;
   occurrence: VisibleOccurrence;
@@ -91,7 +93,12 @@ function formatDate(date: Date): string {
 
 export default function HomeScreen() {
   const { darkMode, colors } = useAppTheme();
-  const { activities: savedActivities, occurrences, refreshing, reload } = useActivities();
+  const {
+    activities: savedActivities,
+    occurrences,
+    refreshing,
+    reload,
+  } = useActivities();
   const { usuario } = useSesion();
 
   // fecha actual del dispositivo
@@ -116,16 +123,17 @@ export default function HomeScreen() {
     setSelectedDate(current);
   };
 
-  const dayOccurrences = useMemo(() => occurrencesForDates(savedActivities, occurrences, [selectedDate]), [savedActivities, occurrences, selectedDate]);
+  const dayOccurrences = useMemo(
+    () => occurrencesForDates(savedActivities, occurrences, [selectedDate]),
+    [savedActivities, occurrences, selectedDate],
+  );
   const visibleActivities: Activity[] = dayOccurrences
     .map((entry) => ({
       id: entry.activityId,
       title: entry.title,
       start: entry.time,
-      end: "",
-      duration: `${entry.list} · ${{ completed: "Realizada", missed: "No realizada", pending: entry.date > todayKey ? "Programada" : "Pendiente", untracked: "Sin seguimiento anterior" }[occurrenceStatus(entry, todayKey)]}`,
-      icon: "document-text-outline" as IconName,
-      color: colors.blue,
+      category: entry.list,
+      color: entry.completedAt !== null ? colors.forest : colors.wood,
       completed: entry.completedAt !== null,
       occurrence: entry,
     }))
@@ -137,9 +145,20 @@ export default function HomeScreen() {
 
   const daySummary = summarizeOccurrences(dayOccurrences, todayKey);
   const pastDay = dateKey(selectedDate) < todayKey;
-  const untrackedDay = daySummary.untracked > 0 && daySummary.evaluated === 0 && daySummary.pending === 0;
-  const remainingCount = untrackedDay ? daySummary.untracked : pastDay ? daySummary.missed : daySummary.pending;
-  const remainingLabel = untrackedDay ? "Sin seguimiento" : pastDay ? "No realizadas" : "Pendientes";
+  const untrackedDay =
+    daySummary.untracked > 0 &&
+    daySummary.evaluated === 0 &&
+    daySummary.pending === 0;
+  const remainingCount = untrackedDay
+    ? daySummary.untracked
+    : pastDay
+      ? daySummary.missed
+      : daySummary.pending;
+  const remainingLabel = untrackedDay
+    ? "Sin seguimiento"
+    : pastDay
+      ? "No realizadas"
+      : "Pendientes";
 
   const monthLabel = selectedDate.toLocaleDateString("es-MX", {
     month: "long",
@@ -307,15 +326,16 @@ export default function HomeScreen() {
               },
             ]}
           >
-            <Ionicons
-              name="clipboard-outline"
-              size={24}
-              color={colors.forest}
-            />
-
-            <Text style={[styles.summaryNumber, { color: colors.text }]}>
-              {visibleActivities.length}
-            </Text>
+            <View style={styles.summaryValue}>
+              <Ionicons
+                name="clipboard-outline"
+                size={24}
+                color={colors.forest}
+              />
+              <Text style={[styles.summaryNumber, { color: colors.text }]}>
+                {visibleActivities.length}
+              </Text>
+            </View>
 
             <Text
               style={[styles.summaryLabel, { color: colors.secondaryText }]}
@@ -333,15 +353,16 @@ export default function HomeScreen() {
               },
             ]}
           >
-            <Ionicons
-              name="checkmark-circle-outline"
-              size={24}
-              color={colors.forest}
-            />
-
-            <Text style={[styles.summaryNumber, { color: colors.text }]}>
-              {completed}
-            </Text>
+            <View style={styles.summaryValue}>
+              <Ionicons
+                name="checkmark-circle-outline"
+                size={24}
+                color={colors.forest}
+              />
+              <Text style={[styles.summaryNumber, { color: colors.text }]}>
+                {completed}
+              </Text>
+            </View>
 
             <Text
               style={[styles.summaryLabel, { color: colors.secondaryText }]}
@@ -359,11 +380,12 @@ export default function HomeScreen() {
               },
             ]}
           >
-            <Ionicons name="time-outline" size={24} color={colors.wood} />
-
-            <Text style={[styles.summaryNumber, { color: colors.text }]}>
-              {remainingCount}
-            </Text>
+            <View style={styles.summaryValue}>
+              <Ionicons name="time-outline" size={24} color={colors.wood} />
+              <Text style={[styles.summaryNumber, { color: colors.text }]}>
+                {remainingCount}
+              </Text>
+            </View>
 
             <Text
               style={[styles.summaryLabel, { color: colors.secondaryText }]}
@@ -376,7 +398,7 @@ export default function HomeScreen() {
         {/* encabezado de actividades */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Actividades del día
+            Actividades de hoy
           </Text>
         </View>
 
@@ -408,59 +430,58 @@ export default function HomeScreen() {
                   },
                 ]}
               >
-                <View
-                  style={[
-                    styles.activityAccent,
-                    {
-                      backgroundColor: activity.color,
-                    },
-                  ]}
-                />
-
-                <View style={styles.activityTime}>
-                  <Text style={[styles.startTime, { color: colors.text }]}>
-                    {formatTime(activity.start)}
-                  </Text>
-
-                  <Text
+                <ActivityEditTarget
+                  activityId={activity.occurrence.activityId}
+                  title={activity.title}
+                  style={styles.activityBody}
+                >
+                  <View
                     style={[
-                      styles.endTime,
+                      styles.activityAccent,
                       {
-                        color: colors.secondaryText,
+                        backgroundColor: activity.color,
                       },
                     ]}
-                  >
-                    {formatTime(activity.end)}
-                  </Text>
-                </View>
+                  />
 
-                <Ionicons
-                  name={activity.icon}
-                  size={26}
-                  color={activity.color}
+                  <View style={styles.activityTime}>
+                    <Text style={[styles.startTime, { color: colors.text }]}>
+                      {formatTime(activity.start)}
+                    </Text>
+
+                    <Text
+                      style={[
+                        styles.activityCategory,
+                        {
+                          color: colors.secondaryText,
+                        },
+                      ]}
+                    >
+                      {activity.category}
+                    </Text>
+                  </View>
+
+                  <View style={styles.activityInfo}>
+                    <Text
+                      style={[
+                        styles.activityTitle,
+                        {
+                          color: colors.text,
+                          textDecorationLine: activity.completed
+                            ? "line-through"
+                            : "none",
+                        },
+                      ]}
+                      numberOfLines={6}
+                    >
+                      {activity.title}
+                    </Text>
+                  </View>
+                </ActivityEditTarget>
+                <ActivityCompletion
+                  entry={activity.occurrence}
+                  today={todayKey}
                 />
-
-                <View style={styles.activityInfo}>
-                  <Text
-                    style={[styles.activityTitle, { color: colors.text, textDecorationLine: activity.completed ? "line-through" : "none" }]}
-                    numberOfLines={1}
-                  >
-                    {activity.title}
-                  </Text>
-
-                  <Text
-                    style={[
-                      styles.activityDuration,
-                      {
-                        color: colors.secondaryText,
-                      },
-                    ]}
-                  >
-                    {activity.duration}
-                  </Text>
-                </View>
-
-                <ActivityCompletion entry={activity.occurrence} today={todayKey} />
               </View>
             ))
           )}
@@ -480,12 +501,13 @@ export default function HomeScreen() {
         ]}
         accessibilityRole="button"
         accessibilityLabel="Nueva actividad"
-        onPress={() =>
+        onPress={() => {
+          selectionTick();
           router.push({
             pathname: "/nueva-actividad",
             params: { date: dateKey(selectedDate) },
-          })
-        }
+          });
+        }}
       >
         <Ionicons name="add" size={32} color="#FFFFFF" />
       </Pressable>
@@ -616,6 +638,13 @@ const styles = StyleSheet.create({
     gap: 5,
   },
 
+  summaryValue: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+
   summaryNumber: {
     fontSize: 15,
     fontWeight: "bold",
@@ -676,9 +705,17 @@ const styles = StyleSheet.create({
     width: 6,
     alignSelf: "stretch",
   },
+  activityBody: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 76,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
 
   activityTime: {
-    width: 48,
+    width: 72,
     gap: 6,
   },
 
@@ -687,7 +724,7 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
   },
 
-  endTime: {
+  activityCategory: {
     fontSize: 11,
   },
 

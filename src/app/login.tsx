@@ -3,15 +3,15 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -46,9 +46,10 @@ export default function LoginScreen() {
       await guardarSesion(tokens);
 
       // La respuesta háptica no debe impedir un inicio de sesión exitoso.
-      const feedback = Platform.OS === "android"
-        ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm)
-        : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const feedback =
+        Platform.OS === "android"
+          ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm)
+          : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void feedback.catch(() => {});
     } catch (error) {
       Alert.alert(

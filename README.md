@@ -203,6 +203,24 @@ locales también se separan por cuenta y URL del servidor.
   aunque no se haya abierto la app. Se conserva una copia del título y categoría
   de cada fecha ya registrada. El almacenamiento continúa siendo local al dispositivo.
 
+## Editar y eliminar actividades
+
+- Mantén presionado el contenido de una actividad en Inicio o Calendario para
+  abrir el mismo formulario en modo **Editar actividad**, con los datos cargados.
+  En web también puedes abrirlo con un clic.
+- El botón final cambia a **Guardar cambios** y la basurita roja aparece a la
+  derecha del título. La casilla de realización sigue siendo un control independiente.
+- Los cambios afectan la programación pendiente de hoy y las fechas futuras.
+  Se conservan las realizaciones de hoy y los registros de días anteriores con
+  su título y categoría originales. Una recurrencia que empezó antes de hoy puede
+  conservar su fecha de inicio; una fecha nueva debe ser de hoy en adelante.
+- La basurita abre una confirmación con **Cancelar** y **Eliminar actividad**.
+  Eliminar archiva la actividad: retira sus pendientes de hoy y futuros, detiene
+  las repeticiones y conserva los días anteriores y las realizaciones del dashboard.
+  El historial archivado permanece visible, con las casillas deshabilitadas.
+- La migración de la base a la versión 3 se aplica automáticamente y conserva
+  las actividades y palomitas existentes.
+
 ## Verificación del proyecto
 
 ```bash
@@ -210,12 +228,6 @@ npm run lint
 npx tsc --noEmit
 npm run test:activities
 ```
-
-Lint y TypeScript aún reportan incidencias anteriores en componentes de plantilla
-y tema; revisa la salida de los comandos.
-Las pruebas de actividades usan SQLite real mediante `node:sqlite` de Node 22 y
-cubren migración, persistencia, separación por cuenta, recurrencias, porcentajes
-y el renderizado del dashboard y las casillas, sin instalar dependencias adicionales.
 
 ## Problemas frecuentes
 
@@ -237,8 +249,6 @@ npm run start:remoto -- --android
 
 La [documentación funcional en PDF](output/pdf/Documentacion_Plan_Z.pdf) incluye
 las funciones desarrolladas, sus archivos y líneas y una guía para capturas.
-El PDF corresponde a una versión anterior que todavía incluía las pruebas de
-almacenamiento; esos archivos y su comando ya se eliminaron del proyecto.
 
 Referencias oficiales: [variables de entorno de Expo](https://docs.expo.dev/guides/environment-variables/),
 [ejecución del proyecto](https://docs.expo.dev/get-started/start-developing/) y

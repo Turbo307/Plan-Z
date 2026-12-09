@@ -40,6 +40,8 @@ export function occurrencesForDates(
   for (const date of dates) {
     const key = dateKey(date);
     for (const activity of activities) {
+      // After an edit, past schedules come exclusively from saved history.
+      if (activity.effectiveFrom && key < activity.effectiveFrom) continue;
       if (!occursOn(activity, date)) continue;
       entries.set(occurrenceKey(activity.id, key), {
         activityId: activity.id, date: key, title: activity.title, time: activity.time,

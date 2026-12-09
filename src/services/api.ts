@@ -32,7 +32,7 @@ export type LoginDatos = {
 async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {},
-  formatError?: (data: unknown) => string,
+  formatError?: (data: unknown, status: number) => string,
 ): Promise<T> {
   if (!BASE_URL) {
     throw new Error("No está configurada EXPO_PUBLIC_API_URL");
@@ -51,7 +51,7 @@ async function apiRequest<T>(
 
   if (!response.ok) {
     if (formatError) {
-      throw new ApiError(formatError(data), response.status);
+      throw new ApiError(formatError(data, response.status), response.status);
     }
 
     let mensaje = `Error HTTP ${response.status}`;
@@ -108,10 +108,15 @@ export async function registrarUsuario(datos: RegistroDatos): Promise<Usuario> {
 
 // Iniciar sesión
 export async function iniciarSesion(datos: LoginDatos): Promise<Tokens> {
-  return apiRequest<Tokens>("/api/login/", {
-    method: "POST",
-    body: JSON.stringify(datos),
-  });
+  return apiRequest<Tokens>(
+    "/api/login/",
+    { method: "POST", body: JSON.stringify(datos) },
+    (_data, status) => {
+      if (status === 401) return "Usuario o contraseña incorrectos.";
+      if (status === 429) return "Demasiados intentos. Espera un momento e inténtalo de nuevo.";
+      return "No se pudo iniciar sesión. Inténtalo de nuevo.";
+    },
+  );
 }
 
 // Obtener perfil autenticado

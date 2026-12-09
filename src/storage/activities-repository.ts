@@ -3,7 +3,7 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import { LISTS, RECURRENCES, REMINDERS, dateKey, occursOn, parseActivityDate, type NewActivity, type SavedActivity } from "../utils/activity";
 import { localDate, type ActivityOccurrence } from "../utils/activity-progress";
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 type Executor = Pick<SQLiteDatabase, "execAsync" | "runAsync" | "getAllAsync" | "getFirstAsync">;
 
@@ -24,7 +24,7 @@ export function activityAccountKey(backend: string, userId: number): string {
   return JSON.stringify([url.href.replace(/\/+$/, ""), userId]);
 }
 
-function validateActivity(value: unknown): asserts value is SavedActivity {
+function validateActivity(value: unknown): asserts value is NewActivity & { id: string } {
   if (!value || typeof value !== "object") throw new Error("Invalid activity");
   const activity = value as Record<string, unknown>;
   const date = typeof activity.date === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(activity.date);
@@ -91,7 +91,8 @@ export class ActivitiesRepository {
         `);
         // Legacy activities have no completion history. Start tracking today,
         // rather than counting every earlier unchecked date as a failure.
-        await db.execAsync(`
+        if ((version?.user_version ?? 0) < 2) {
+          await db.execAsync(`
           ALTER TABLE activities ADD COLUMN tracking_start TEXT NOT NULL DEFAULT '';
           ALTER TABLE activities ADD COLUMN generated_through TEXT;
           CREATE TABLE activity_occurrences (
@@ -106,8 +107,13 @@ export class ActivitiesRepository {
           );
           CREATE INDEX occurrences_owner_date ON activity_occurrences(owner_key, scheduled_date, category);
         `);
-        await db.runAsync("UPDATE activities SET tracking_start = MAX(date, ?)", dateKey(this.now()));
-        await db.execAsync("PRAGMA user_version = 2;");
+          await db.runAsync("UPDATE activities SET tracking_start = MAX(date, ?)", dateKey(this.now()));
+        }
+        await db.execAsync(`
+          ALTER TABLE activities ADD COLUMN effective_from TEXT;
+          ALTER TABLE activities ADD COLUMN archived_at INTEGER;
+          PRAGMA user_version = 3;
+        `);
       });
     });
   }
@@ -118,8 +124,9 @@ export class ActivitiesRepository {
 
   private async snapshot(owner: string, db = this.database.connection): Promise<ActivitiesSnapshot> {
     const activities = await db.getAllAsync<SavedActivity>(
-      `SELECT id, title, date, time, reminder, recurrence, list, tracking_start AS trackingStart FROM activities
-       WHERE owner_key = ? ORDER BY date, time, created_at, id`, owner,
+      `SELECT id, title, date, time, reminder, recurrence, list, tracking_start AS trackingStart,
+              effective_from AS effectiveFrom FROM activities
+       WHERE owner_key = ? AND archived_at IS NULL ORDER BY date, time, created_at, id`, owner,
     );
     const occurrences = await db.getAllAsync<ActivityOccurrence>(
       `SELECT activity_id AS activityId, scheduled_date AS date, title, time,
@@ -133,13 +140,14 @@ export class ActivitiesRepository {
   private async generateDueOccurrences(owner: string, db: Executor, today: string) {
     const activities = await db.getAllAsync<SavedActivity & { generatedThrough: string | null }>(
       `SELECT id, title, date, time, reminder, recurrence, list,
-              tracking_start AS trackingStart, generated_through AS generatedThrough
-       FROM activities WHERE owner_key = ? AND tracking_start <= ?
+              tracking_start AS trackingStart, effective_from AS effectiveFrom, generated_through AS generatedThrough
+       FROM activities WHERE owner_key = ? AND archived_at IS NULL AND tracking_start <= ?
        AND (generated_through IS NULL OR generated_through < ?)`, owner, today, today,
     );
     for (const activity of activities) {
-      const start = localDate(activity.generatedThrough ?? activity.trackingStart);
+      let start = localDate(activity.generatedThrough ?? activity.trackingStart);
       if (activity.generatedThrough) start.setDate(start.getDate() + 1);
+      if (activity.effectiveFrom && dateKey(start) < activity.effectiveFrom) start = localDate(activity.effectiveFrom);
       const values: (string | number | null)[] = [];
       let rows = 0;
       const flush = async () => {
@@ -182,12 +190,71 @@ export class ActivitiesRepository {
       this.requireOwner(owner);
       const now = this.now();
       const today = dateKey(now);
-      const activity = { ...data, id: this.createId(), trackingStart: data.date > today ? data.date : today };
+      const activity = { ...data, id: this.createId(), trackingStart: data.date > today ? data.date : today, effectiveFrom: null };
       validateActivity(activity);
       let next!: ActivitiesSnapshot;
       await this.database.transaction(async (db) => {
         await insertActivity(db, owner, activity, now.getTime());
         await this.generateDueOccurrences(owner, db, today);
+        next = await this.snapshot(owner, db);
+      });
+      return next;
+    });
+  }
+
+  update(owner: string, activityId: string, data: NewActivity): Promise<ActivitiesSnapshot> {
+    return this.enqueue(async () => {
+      this.requireOwner(owner);
+      const now = this.now();
+      const today = dateKey(now);
+      validateActivity({ ...data, id: activityId });
+      let next!: ActivitiesSnapshot;
+      await this.database.transaction(async (db) => {
+        const original = await db.getFirstAsync<{ date: string }>(
+          "SELECT date FROM activities WHERE owner_key = ? AND id = ? AND archived_at IS NULL", owner, activityId,
+        );
+        if (!original) throw new Error("Activity unavailable");
+        // An existing recurrence may have an old anchor. Keep it unless the user
+        // explicitly reschedules to today or a future date.
+        if (data.date < today && data.date !== original.date) throw new Error("Invalid activity date");
+        await this.generateDueOccurrences(owner, db, today);
+        await db.runAsync(
+          "DELETE FROM activity_occurrences WHERE owner_key = ? AND activity_id = ? AND scheduled_date >= ? AND completed_at IS NULL",
+          owner, activityId, today,
+        );
+        const yesterday = localDate(today);
+        yesterday.setDate(yesterday.getDate() - 1);
+        await db.runAsync(
+          `UPDATE activities SET title = ?, date = ?, time = ?, reminder = ?, recurrence = ?, list = ?,
+           updated_at = ?, effective_from = ?, generated_through = ?, tracking_start = MIN(tracking_start, ?)
+           WHERE owner_key = ? AND id = ? AND archived_at IS NULL`,
+          data.title, data.date, data.time, data.reminder, data.recurrence, data.list,
+          now.getTime(), today, dateKey(yesterday), data.date > today ? data.date : today, owner, activityId,
+        );
+        await this.generateDueOccurrences(owner, db, today);
+        next = await this.snapshot(owner, db);
+      });
+      return next;
+    });
+  }
+
+  archive(owner: string, activityId: string): Promise<ActivitiesSnapshot> {
+    return this.enqueue(async () => {
+      this.requireOwner(owner);
+      const now = this.now();
+      const today = dateKey(now);
+      let next!: ActivitiesSnapshot;
+      await this.database.transaction(async (db) => {
+        await this.generateDueOccurrences(owner, db, today);
+        const result = await db.runAsync(
+          "UPDATE activities SET archived_at = ?, updated_at = ? WHERE owner_key = ? AND id = ? AND archived_at IS NULL",
+          now.getTime(), now.getTime(), owner, activityId,
+        );
+        if (result.changes !== 1) throw new Error("Activity unavailable");
+        await db.runAsync(
+          "DELETE FROM activity_occurrences WHERE owner_key = ? AND activity_id = ? AND scheduled_date >= ? AND completed_at IS NULL",
+          owner, activityId, today,
+        );
         next = await this.snapshot(owner, db);
       });
       return next;
@@ -209,8 +276,9 @@ export class ActivitiesRepository {
         const result = await db.runAsync(
           `UPDATE activity_occurrences
            SET completed_at = CASE WHEN ? = 1 THEN COALESCE(completed_at, ?) ELSE NULL END
-           WHERE owner_key = ? AND activity_id = ? AND scheduled_date = ?`,
-          completed ? 1 : 0, now.getTime(), owner, activityId, date,
+           WHERE owner_key = ? AND activity_id = ? AND scheduled_date = ?
+           AND EXISTS (SELECT 1 FROM activities WHERE owner_key = ? AND id = ? AND archived_at IS NULL)`,
+          completed ? 1 : 0, now.getTime(), owner, activityId, date, owner, activityId,
         );
         if (result.changes !== 1) throw new Error("Occurrence unavailable");
         next = await this.snapshot(owner, db);

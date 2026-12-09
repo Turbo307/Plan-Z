@@ -11,9 +11,10 @@ export type SavedActivity = {
   recurrence: typeof RECURRENCES[number];
   list: typeof LISTS[number];
   trackingStart: string;
+  effectiveFrom: string | null;
 };
 
-export type NewActivity = Omit<SavedActivity, "id" | "trackingStart">;
+export type NewActivity = Omit<SavedActivity, "id" | "trackingStart" | "effectiveFrom">;
 
 export function dateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;

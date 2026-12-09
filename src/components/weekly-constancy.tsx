@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useAppTheme } from "@/contexts/app-theme";
+import ActivityEditTarget from "@/components/activity-edit-target";
 import { LISTS } from "@/utils/activity";
 import {
   localDate,
@@ -166,8 +167,10 @@ export default function WeeklyConstancy({
                   Actividades realizadas
                 </Text>
                 {completed.map((entry) => (
-                  <View
+                  <ActivityEditTarget
                     key={`${entry.activityId}-${entry.date}`}
+                    activityId={entry.activityId}
+                    title={entry.title}
                     style={styles.completedRow}
                   >
                     <Ionicons
@@ -191,7 +194,7 @@ export default function WeeklyConstancy({
                         day: "numeric",
                       })}
                     </Text>
-                  </View>
+                  </ActivityEditTarget>
                 ))}
               </View>
             )}

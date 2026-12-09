@@ -16,6 +16,8 @@ type ActivitiesContextValue = {
   error: string | null;
   reload: () => void;
   addActivity: (activity: NewActivity) => Promise<void>;
+  updateActivity: (activityId: string, activity: NewActivity) => Promise<void>;
+  deleteActivity: (activityId: string) => Promise<void>;
   setActivityCompleted: (activityId: string, date: string, completed: boolean) => Promise<void>;
   pendingCompletions: ReadonlySet<string>;
   completionError: string | null;
@@ -88,10 +90,28 @@ function AccountActivitiesProvider({ children, owner }: PropsWithChildren<{ owne
     }
   }
 
+  async function updateActivity(activityId: string, activity: NewActivity) {
+    if (!owner || !snapshot || saving.current) throw new Error("Activities unavailable");
+    saving.current = true;
+    try {
+      const repository = await getActivitiesRepository();
+      setSnapshot(await repository.update(owner, activityId, activity));
+    } finally { saving.current = false; }
+  }
+
+  async function deleteActivity(activityId: string) {
+    if (!owner || !snapshot || saving.current) throw new Error("Activities unavailable");
+    saving.current = true;
+    try {
+      const repository = await getActivitiesRepository();
+      setSnapshot(await repository.archive(owner, activityId));
+    } finally { saving.current = false; }
+  }
+
   return (
     <ActivitiesContext.Provider value={{
       activities: snapshot?.activities ?? [], occurrences: snapshot?.occurrences ?? [], ready: snapshot !== null, error,
-      reload, refreshing, addActivity,
+      reload, refreshing, addActivity, updateActivity, deleteActivity,
       setActivityCompleted, pendingCompletions, completionError,
     }}>
       {children}
