@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { useActivities } from "@/contexts/activities";
 import { useAppTheme } from "@/contexts/app-theme";
 
-export default function ActivitiesStorageNotice() {
+export default function ActivitiesNotice() {
   const { ready, error, reload, completionError } = useActivities();
   const { colors } = useAppTheme();
   if (ready && !error) return completionError ? (

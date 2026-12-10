@@ -7,7 +7,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 const icons: Record<string, React.ComponentProps<typeof Ionicons>["name"]> = {
   index: "home-outline",
   calendario: "calendar-outline",
-  posts: "document-text-outline",
+  posts: "grid-outline",
   ajustes: "settings-outline",
 };
 

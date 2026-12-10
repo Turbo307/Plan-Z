@@ -1,17 +1,18 @@
-import ActivitiesStorageNotice from "@/components/activities-storage-notice";
+import ActivitiesNotice from "@/components/activities-notice";
 import ActivityCompletion from "@/components/activity-completion";
 import ActivityEditTarget from "@/components/activity-edit-target";
 import { useActivities } from "@/contexts/activities";
 import { useAppTheme } from "@/contexts/app-theme";
 import { useSesion } from "@/contexts/sesion";
 import { useLocalToday } from "@/hooks/use-local-today";
+import { useActivityWeek } from "@/hooks/use-activity-week";
 import { dateKey } from "@/utils/activity";
 import {
   occurrencesForDates,
   summarizeOccurrences,
   type VisibleOccurrence,
 } from "@/utils/activity-progress";
-import { selectionTick } from "@/utils/haptics";
+import { selectionTick, softTick, warningFeedback } from "@/utils/haptics";
 import { formatTime } from "@/utils/time";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -110,6 +111,7 @@ export default function HomeScreen() {
 
   // semana del dia seleccionado
   const week = getWeek(selectedDate);
+  useActivityWeek(dateKey(selectedDate));
 
   // cambiar de semana
   const changeWeek = (direction: number) => {
@@ -212,7 +214,7 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        <ActivitiesStorageNotice />
+        <ActivitiesNotice />
 
         {/* calendario semanal */}
         <View
@@ -267,7 +269,10 @@ export default function HomeScreen() {
               return (
                 <Pressable
                   key={item.date.toDateString()}
-                  onPress={() => setSelectedDate(item.date)}
+                  onPress={() => {
+                    if (!selected) softTick();
+                    setSelectedDate(item.date);
+                  }}
                   style={[
                     styles.dayItem,
                     selected && {
@@ -462,15 +467,15 @@ export default function HomeScreen() {
                   </View>
 
                   <View style={styles.activityInfo}>
+                    {/* Recreate the native text when its decoration changes. */}
                     <Text
+                      key={activity.completed ? "completed" : "pending"}
                       style={[
                         styles.activityTitle,
                         {
                           color: colors.text,
-                          textDecorationLine: activity.completed
-                            ? "line-through"
-                            : "none",
                         },
+                        activity.completed && styles.completedActivityTitle,
                       ]}
                       numberOfLines={6}
                     >
@@ -496,12 +501,18 @@ export default function HomeScreen() {
             position: "absolute",
             right: 22,
             bottom: 20,
-            backgroundColor: colors.forest,
+            backgroundColor: pastDay ? "#808080" : colors.forest,
           },
         ]}
         accessibilityRole="button"
         accessibilityLabel="Nueva actividad"
+        accessibilityState={{ disabled: pastDay }}
+        accessibilityHint={pastDay ? "Solo puedes crear actividades desde hoy." : "Crear una actividad para el día seleccionado."}
         onPress={() => {
+          if (pastDay) {
+            warningFeedback();
+            return;
+          }
           selectionTick();
           router.push({
             pathname: "/nueva-actividad",
@@ -736,6 +747,10 @@ const styles = StyleSheet.create({
   activityTitle: {
     fontSize: 14,
     fontWeight: "bold",
+  },
+
+  completedActivityTitle: {
+    textDecorationLine: "line-through",
   },
 
   activityDuration: {

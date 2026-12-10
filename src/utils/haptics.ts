@@ -10,6 +10,10 @@ export function selectionTick() {
   void Haptics.selectionAsync().catch(() => undefined);
 }
 
+export function warningFeedback() {
+  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
+}
+
 export function lightClick() {
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
 }

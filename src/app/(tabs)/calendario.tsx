@@ -11,15 +11,14 @@ import {
 
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
-import ActivitiesStorageNotice from "@/components/activities-storage-notice";
+import { useActivityWeek } from "@/hooks/use-activity-week";
+import ActivitiesNotice from "@/components/activities-notice";
 import WeeklyConstancy from "@/components/weekly-constancy";
 import { useActivities } from "@/contexts/activities";
 import { useAppTheme } from "@/contexts/app-theme";
 import { dateKey } from "@/utils/activity";
 import { occurrencesForDates, weekDates } from "@/utils/activity-progress";
 import { useLocalToday } from "@/hooks/use-local-today";
-import { selectionTick } from "@/utils/haptics";
 
 
 const DAYS = ["L", "M", "X", "J", "V", "S", "D"];
@@ -95,6 +94,7 @@ export default function CalendarioScreen() {
   });
 
   const dates = useMemo(() => weekDates(selectedDate), [selectedDate]);
+  useActivityWeek(dateKey(selectedDate));
   const weekActivities = useMemo(() => occurrencesForDates(activities, occurrences, dates), [activities, occurrences, dates]);
   function formatDate(date: Date): string {
     return date.toLocaleDateString("es-MX", {
@@ -290,7 +290,7 @@ export default function CalendarioScreen() {
           </View>
         </View>
 
-        <ActivitiesStorageNotice />
+        <ActivitiesNotice />
         {ready && (
           <WeeklyConstancy entries={weekActivities} dates={dates} today={todayKey} onChangeWeek={(direction) => {
             setSelectedDate((previous) => new Date(previous.getFullYear(), previous.getMonth(), previous.getDate() + direction * 7, 12));
@@ -299,18 +299,6 @@ export default function CalendarioScreen() {
 
       </ScrollView>
 
-      {/* boton flotante */}
-      <Pressable
-        style={[styles.floatingButton, { backgroundColor: colors.forest }]}
-        accessibilityRole="button"
-        accessibilityLabel="Nueva actividad"
-        onPress={() => {
-          selectionTick();
-          router.push({ pathname: "/nueva-actividad", params: { date: dateKey(selectedDate) < todayKey ? todayKey : dateKey(selectedDate) } });
-        }}
-      >
-        <Ionicons name="add" size={32} color="#FFFFFF" />
-      </Pressable>
 
     </SafeAreaView>
   );
@@ -462,16 +450,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
 
-  floatingButton: {
-    position: "absolute",
-    right: 22,
-    bottom: 20,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    justifyContent: "center",
-    alignItems: "center",
-    elevation: 5,
-  },
 
 });

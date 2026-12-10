@@ -1,11 +1,12 @@
 import { ActivitiesProvider } from "@/contexts/activities";
 import { AppThemeProvider, useAppTheme } from "@/contexts/app-theme";
 import { SesionProvider, useSesion } from "@/contexts/sesion";
+import { OnlineProvider } from "@/contexts/online";
 import { Stack } from "expo-router";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 function Navegacion() {
-  const { sesion, cargando, error, reintentarSesion } = useSesion();
+  const { sesion, cargando, error, reintentarSesion, volverAlLogin } = useSesion();
   const { colors } = useAppTheme();
 
   if (cargando || error) {
@@ -32,6 +33,13 @@ function Navegacion() {
             >
               <Text style={{ color: "#FFFFFF" }}>Reintentar</Text>
             </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => { void volverAlLogin(); }}
+              style={{ padding: 16 }}
+            >
+              <Text style={{ color: colors.text }}>Volver a iniciar sesión</Text>
+            </Pressable>
           </>
         )}
       </View>
@@ -55,11 +63,13 @@ function Navegacion() {
 export default function RootLayout() {
   return (
     <AppThemeProvider>
+      <OnlineProvider>
       <SesionProvider>
         <ActivitiesProvider>
           <Navegacion />
         </ActivitiesProvider>
       </SesionProvider>
+      </OnlineProvider>
     </AppThemeProvider>
   );
 }

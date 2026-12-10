@@ -17,7 +17,7 @@ export function formatTime(value: string): string {
   return `${parsed.hour % 12 || 12}:${String(parsed.minute).padStart(2, "0")} ${parsed.hour >= 12 ? "PM" : "AM"}`;
 }
 
-/** Keep existing storage and chronological ordering compatible. */
+/** Use HH:mm for the API and chronological ordering. */
 export function timeForStorage(value: string): string | null {
   const parsed = parseTime(value);
   return parsed ? `${String(parsed.hour).padStart(2, "0")}:${String(parsed.minute).padStart(2, "0")}` : null;

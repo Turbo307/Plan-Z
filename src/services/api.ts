@@ -1,3 +1,7 @@
+import { eliminarSesion, guardarSesion, obtenerTokens } from "@/utils/sesion";
+import { SessionClient, type Tokens } from "./session-client";
+import { reportConnection } from "./connection-state";
+export type { Tokens } from "./session-client";
 export const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
 export class ApiError extends Error {
@@ -13,10 +17,6 @@ export type Usuario = {
   email: string;
 };
 
-export type Tokens = {
-  access: string;
-  refresh: string;
-};
 export type RegistroDatos = {
   username: string;
   email: string;
@@ -24,7 +24,7 @@ export type RegistroDatos = {
 };
 
 export type LoginDatos = {
-  username: string;
+  email: string;
   password: string;
 };
 
@@ -33,64 +33,95 @@ async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {},
   formatError?: (data: unknown, status: number) => string,
+  timeoutMs = 15_000,
 ): Promise<T> {
   if (!BASE_URL) {
     throw new Error("No está configurada EXPO_PUBLIC_API_URL");
   }
 
-  const response = await fetch(`${BASE_URL}${endpoint}`, {
-    ...options,
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-  const data: unknown = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    if (formatError) {
-      throw new ApiError(formatError(data, response.status), response.status);
-    }
-
-    let mensaje = `Error HTTP ${response.status}`;
-
-    if (data && typeof data === "object") {
-      const errores = Object.entries(data).map(([campo, valor]) => {
-        const detalle = Array.isArray(valor) ? valor.join(", ") : String(valor);
-
-        return `${campo}: ${detalle}`;
-      });
-
-      if (errores.length > 0) {
-        mensaje = errores.join("\n");
-      }
-    }
-
-    throw new ApiError(mensaje, response.status);
+  const url = new URL(BASE_URL);
+  const development = typeof __DEV__ !== "undefined" && __DEV__;
+  if (url.protocol !== "https:" && !(development && url.protocol === "http:")) {
+    throw new Error("La API debe usar HTTPS. HTTP solo se permite en desarrollo.");
   }
 
-  return data as T;
+  const headers = new Headers(options.headers);
+  headers.set("Accept", "application/json");
+  if (!(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  options.signal?.addEventListener("abort", abort, { once: true });
+  if (options.signal?.aborted) controller.abort();
+  const timeout = setTimeout(abort, timeoutMs);
+  try {
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+      signal: controller.signal,
+      cache: "no-store",
+    });
+
+    reportConnection(response.status < 500);
+    const data: unknown = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      if (formatError) {
+        throw new ApiError(formatError(data, response.status), response.status);
+      }
+
+      let mensaje = `Error HTTP ${response.status}`;
+
+      if (data && typeof data === "object") {
+        const errores = Object.entries(data).map(([campo, valor]) => {
+          const detalle = Array.isArray(valor) ? valor.join(", ") : String(valor);
+
+          return `${campo}: ${detalle}`;
+        });
+
+        if (errores.length > 0) {
+          mensaje = errores.join("\n");
+        }
+      }
+
+      throw new ApiError(mensaje, response.status);
+    }
+
+    return data as T;
+  } catch (error) {
+    if (!(error instanceof ApiError) && !options.signal?.aborted) reportConnection(false);
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    options.signal?.removeEventListener("abort", abort);
+  }
 }
+
+export async function comprobarServidor() {
+  const response = await apiRequest<{ status: string }>("/api/health/", {}, undefined, 5000);
+  if (response?.status !== "ok") throw new Error("El servidor no respondió correctamente.");
+}
+
+export const sessionClient = new SessionClient(
+  { read: obtenerTokens, write: guardarSesion, clear: eliminarSesion }, apiRequest,
+  (error) => error instanceof ApiError && error.status === 401,
+);
+export const authenticatedRequest = <T>(endpoint: string, options?: RequestInit) =>
+  sessionClient.authorized<T>(endpoint, options);
 
 function mensajeErrorRegistro(data: unknown): string {
   const mensajes: string[] = [];
 
   if (data && typeof data === "object") {
     if ("username" in data) {
-      const detalle = String(data.username);
-      mensajes.push(
-        /already (?:exists|taken|in use|registered)|unique|ya (?:existe|está en uso|está registrado)/i.test(detalle)
-          ? "Ese nombre de usuario ya está en uso."
-          : "Revisa el nombre de usuario e inténtalo de nuevo.",
-      );
+      mensajes.push("Revisa el nombre de usuario e inténtalo de nuevo.");
     }
     if ("password" in data) {
       mensajes.push("La contraseña no cumple los requisitos de seguridad. Prueba con una más larga y difícil de adivinar.");
     }
     if ("email" in data) {
-      mensajes.push("Revisa el correo electrónico e inténtalo de nuevo.");
+      mensajes.push(/registrado|already|unique/i.test(String(data.email))
+        ? "Ese correo electrónico ya está registrado."
+        : "Revisa el correo electrónico e inténtalo de nuevo.");
     }
   }
 
@@ -101,7 +132,7 @@ function mensajeErrorRegistro(data: unknown): string {
 export async function registrarUsuario(datos: RegistroDatos): Promise<Usuario> {
   return apiRequest<Usuario>(
     "/api/register/",
-    { method: "POST", body: JSON.stringify(datos) },
+    { method: "POST", body: JSON.stringify({ ...datos, email: datos.email.trim().toLowerCase() }) },
     mensajeErrorRegistro,
   );
 }
@@ -110,9 +141,9 @@ export async function registrarUsuario(datos: RegistroDatos): Promise<Usuario> {
 export async function iniciarSesion(datos: LoginDatos): Promise<Tokens> {
   return apiRequest<Tokens>(
     "/api/login/",
-    { method: "POST", body: JSON.stringify(datos) },
+    { method: "POST", body: JSON.stringify({ ...datos, email: datos.email.trim().toLowerCase() }) },
     (_data, status) => {
-      if (status === 401) return "Usuario o contraseña incorrectos.";
+      if (status === 401) return "Correo o contraseña incorrectos.";
       if (status === 429) return "Demasiados intentos. Espera un momento e inténtalo de nuevo.";
       return "No se pudo iniciar sesión. Inténtalo de nuevo.";
     },
@@ -120,7 +151,8 @@ export async function iniciarSesion(datos: LoginDatos): Promise<Tokens> {
 }
 
 // Obtener perfil autenticado
-export async function obtenerPerfil(accessToken: string): Promise<Usuario> {
+export async function obtenerPerfil(accessToken?: string): Promise<Usuario> {
+  if (!accessToken) return authenticatedRequest<Usuario>("/api/profile/");
   return apiRequest<Usuario>("/api/profile/", {
     method: "GET",
     headers: {

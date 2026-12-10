@@ -1,7 +1,6 @@
-import { ApiError, obtenerPerfil, type Tokens, type Usuario } from "@/services/api";
+import { ApiError, obtenerPerfil, sessionClient, type Tokens, type Usuario } from "@/services/api";
+import { useOnline } from "./online";
 import {
-  eliminarSesion,
-  guardarSesion,
   obtenerAccessToken,
 } from "@/utils/sesion";
 import {
@@ -20,6 +19,7 @@ type SesionContextValue = {
   cargando: boolean;
   error: string | null;
   reintentarSesion: () => void;
+  volverAlLogin: () => Promise<void>;
   iniciarSesion: (tokens: Tokens) => Promise<void>;
   cerrarSesion: () => Promise<void>;
 };
@@ -27,30 +27,39 @@ type SesionContextValue = {
 const SesionContext = createContext<SesionContextValue | null>(null);
 
 export function SesionProvider({ children }: PropsWithChildren) {
+  const { available, revision } = useOnline();
   const [sesion, setSesion] = useState<string | null>(null);
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [intento, setIntento] = useState(0);
 
+  useEffect(() => sessionClient.subscribe((tokens) => {
+    setSesion(tokens?.access ?? null);
+    if (!tokens) setUsuario(null);
+  }), []);
+
   useEffect(() => {
+    if (!available) return;
     let activo = true;
 
     async function restaurarSesion() {
       try {
         const token = await obtenerAccessToken();
         // Un token guardado puede haber caducado o haber sido revocado.
-        const perfil = token ? await obtenerPerfil(token) : null;
+        const perfil = token ? await obtenerPerfil() : null;
+        const currentToken = perfil ? await obtenerAccessToken() : null;
         if (activo) {
+          setError(null);
           setUsuario(perfil);
-          setSesion(token);
+          setSesion(currentToken);
         }
       } catch (err) {
         if (!activo) return;
 
         if (err instanceof ApiError && err.status === 401) {
           try {
-            await eliminarSesion();
+            await sessionClient.clear();
             if (activo) {
               setUsuario(null);
               setSesion(null);
@@ -60,7 +69,9 @@ export function SesionProvider({ children }: PropsWithChildren) {
           }
         } else {
           // Un fallo de red o del servidor no equivale a una sesión inválida.
-          setError("No se pudo verificar tu sesión. Revisa tu conexión e intenta de nuevo.");
+          setError(err instanceof ApiError
+            ? `El servicio de sesión no está disponible (HTTP ${err.status}). Intenta de nuevo.`
+            : "No se pudo verificar tu sesión. El servidor no está disponible o no se pudo leer la sesión guardada. Intenta de nuevo.");
         }
       } finally {
         if (activo) setCargando(false);
@@ -71,7 +82,7 @@ export function SesionProvider({ children }: PropsWithChildren) {
     return () => {
       activo = false;
     };
-  }, [intento]);
+  }, [intento, available, revision]);
 
   const reintentarSesion = useCallback(() => {
     setError(null);
@@ -79,23 +90,34 @@ export function SesionProvider({ children }: PropsWithChildren) {
     setIntento((actual) => actual + 1);
   }, []);
 
+  const volverAlLogin = useCallback(async () => {
+    try {
+      await sessionClient.clear();
+      setUsuario(null);
+      setSesion(null);
+      setError(null);
+    } catch {
+      setError("No se pudo limpiar la sesión guardada. Intenta de nuevo.");
+    }
+  }, []);
+
   const iniciarSesion = useCallback(async (tokens: Tokens) => {
-    // Use the authenticated profile, never a typed username, to own local data.
+    // Identify the account from the authenticated server profile.
     const perfil = await obtenerPerfil(tokens.access);
-    await guardarSesion(tokens);
+    await sessionClient.start(tokens);
     setUsuario(perfil);
     setSesion(tokens.access);
   }, []);
 
   const cerrarSesion = useCallback(async () => {
-    await eliminarSesion();
+    await sessionClient.logout();
     setUsuario(null);
     setSesion(null);
   }, []);
 
   const value = useMemo(
-    () => ({ sesion, usuario, cargando, error, reintentarSesion, iniciarSesion, cerrarSesion }),
-    [sesion, usuario, cargando, error, reintentarSesion, iniciarSesion, cerrarSesion],
+    () => ({ sesion, usuario, cargando, error, reintentarSesion, volverAlLogin, iniciarSesion, cerrarSesion }),
+    [sesion, usuario, cargando, error, reintentarSesion, volverAlLogin, iniciarSesion, cerrarSesion],
   );
 
   return (

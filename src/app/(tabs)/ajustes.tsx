@@ -4,6 +4,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StatusBar,
@@ -16,7 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppTheme } from "@/contexts/app-theme";
 import { useSesion } from "@/contexts/sesion";
 import { obtenerPerfil, type Usuario } from "@/services/api";
-import { obtenerAccessToken } from "@/utils/sesion";
+import { RemoteLogoutError } from "@/services/session-client";
 
 export default function AjustesScreen() {
   const { darkMode, setDarkMode, colors } = useAppTheme();
@@ -37,17 +38,7 @@ export default function AjustesScreen() {
     setError("");
 
     try {
-      // recuperar token guardado
-      const token = await obtenerAccessToken();
-
-      if (!token) {
-        setUsuario(null);
-        setError("No hay una sesión iniciada.");
-        return;
-      }
-
-      // enviar GET con Bearer token
-      const perfil = await obtenerPerfil(token);
+      const perfil = await obtenerPerfil();
 
       // guardar datos recibidos
       setUsuario(perfil);
@@ -74,8 +65,12 @@ export default function AjustesScreen() {
     try {
       await finalizarSesion();
       setUsuario(null);
-    } catch {
-      setError("No se pudo cerrar la sesión.");
+    } catch (err) {
+      if (err instanceof RemoteLogoutError) {
+        Alert.alert("Sesión cerrada en este dispositivo", "No se pudo confirmar el cierre en el servidor. La credencial remota seguirá vigente hasta que venza o sea revocada.");
+      } else {
+        setError("No se pudo eliminar la sesión de este dispositivo. Intenta de nuevo.");
+      }
     }
   };
 
@@ -130,7 +125,7 @@ export default function AjustesScreen() {
           ) : usuario ? (
             <View style={styles.userInfo}>
               <Text style={[styles.label, { color: colors.secondaryText }]}>
-                Nombre de usuario
+                Nombre
               </Text>
               <Text style={[styles.value, { color: colors.text }]}>
                 {usuario.username}

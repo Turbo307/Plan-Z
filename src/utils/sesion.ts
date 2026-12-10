@@ -1,27 +1,44 @@
-import type { Tokens } from "@/services/api";
+import type { Tokens } from "@/services/session-client";
 import * as SecureStore from "expo-secure-store";
-
+const SESSION_KEY = "planz_session_v2";
 const ACCESS_KEY = "planz_access_token";
 const REFRESH_KEY = "planz_refresh_token";
-
-// guarda los dos tokens JWT
-export async function guardarSesion(tokens: Tokens): Promise<void> {
-  await SecureStore.setItemAsync(ACCESS_KEY, tokens.access);
-  await SecureStore.setItemAsync(REFRESH_KEY, tokens.refresh);
+let queue: Promise<unknown> = Promise.resolve();
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const result = queue.then(task);
+  queue = result.catch(() => undefined);
+  return result;
 }
-
-// obtiene el access token
-export async function obtenerAccessToken(): Promise<string | null> {
-  return SecureStore.getItemAsync(ACCESS_KEY);
+// One serialized value prevents mixing access/refresh from different rotations.
+export function guardarSesion(tokens: Tokens): Promise<void> {
+  return enqueue(() => SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(tokens)));
 }
-
-// obtiene el refresh token
-export async function obtenerRefreshToken(): Promise<string | null> {
-  return SecureStore.getItemAsync(REFRESH_KEY);
+export function obtenerTokens(): Promise<Tokens | null> {
+  return enqueue(async () => {
+    const raw = await SecureStore.getItemAsync(SESSION_KEY);
+    if (raw) {
+      const value = JSON.parse(raw) as Tokens;
+      if (typeof value?.access !== "string" || !value.access || typeof value.refresh !== "string" || !value.refresh) {
+        throw new Error("La sesión guardada no es válida.");
+      }
+      return value;
+    }
+    const access = await SecureStore.getItemAsync(ACCESS_KEY);
+    const refresh = await SecureStore.getItemAsync(REFRESH_KEY);
+    if (!access || !refresh) return null;
+    const tokens = { access, refresh };
+    await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(tokens));
+    await SecureStore.deleteItemAsync(ACCESS_KEY);
+    await SecureStore.deleteItemAsync(REFRESH_KEY);
+    return tokens;
+  });
 }
-
-// elimina ambos tokens al cerrar sesion
-export async function eliminarSesion(): Promise<void> {
-  await SecureStore.deleteItemAsync(ACCESS_KEY);
-  await SecureStore.deleteItemAsync(REFRESH_KEY);
+export async function obtenerAccessToken() { return (await obtenerTokens())?.access ?? null; }
+export async function obtenerRefreshToken() { return (await obtenerTokens())?.refresh ?? null; }
+export function eliminarSesion(): Promise<void> {
+  return enqueue(async () => {
+    await SecureStore.deleteItemAsync(SESSION_KEY);
+    await SecureStore.deleteItemAsync(ACCESS_KEY);
+    await SecureStore.deleteItemAsync(REFRESH_KEY);
+  });
 }

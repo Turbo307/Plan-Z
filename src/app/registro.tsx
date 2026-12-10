@@ -50,7 +50,7 @@ export default function RegistroScreen() {
         password,
       });
       cuentaCreada = true;
-      const tokens = await iniciarSesion({ username: usuario.username, password });
+      const tokens = await iniciarSesion({ email: usuario.email, password });
       await guardarSesion(tokens);
     } catch (error) {
       if (cuentaCreada) {
@@ -100,7 +100,7 @@ export default function RegistroScreen() {
                 borderColor: colors.border,
               },
             ]}
-            placeholder="Nombre de usuario"
+            placeholder="Nombre para mostrar"
             placeholderTextColor={colors.secondaryText}
             value={username}
             onChangeText={setUsername}

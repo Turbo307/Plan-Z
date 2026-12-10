@@ -1,4 +1,4 @@
-import { dateKey, occursOn, type SavedActivity } from "./activity";
+import { dateKey, type SavedActivity } from "./activity";
 
 export type ActivityOccurrence = {
   activityId: string;
@@ -7,6 +7,7 @@ export type ActivityOccurrence = {
   time: string;
   list: SavedActivity["list"];
   completedAt: number | null;
+  tracked?: boolean;
 };
 
 export type VisibleOccurrence = ActivityOccurrence & { tracked: boolean };
@@ -31,27 +32,15 @@ export function occurrenceKey(activityId: string, date: string): string {
 
 /** Historical rows take precedence over the current activity configuration. */
 export function occurrencesForDates(
-  activities: SavedActivity[],
+  _activities: SavedActivity[],
   saved: ActivityOccurrence[],
   dates: Date[],
 ): VisibleOccurrence[] {
   const days = new Set(dates.map(dateKey));
   const entries = new Map<string, VisibleOccurrence>();
-  for (const date of dates) {
-    const key = dateKey(date);
-    for (const activity of activities) {
-      // After an edit, past schedules come exclusively from saved history.
-      if (activity.effectiveFrom && key < activity.effectiveFrom) continue;
-      if (!occursOn(activity, date)) continue;
-      entries.set(occurrenceKey(activity.id, key), {
-        activityId: activity.id, date: key, title: activity.title, time: activity.time,
-        list: activity.list, completedAt: null, tracked: key >= activity.trackingStart,
-      });
-    }
-  }
   for (const entry of saved) {
     if (days.has(entry.date)) {
-      entries.set(occurrenceKey(entry.activityId, entry.date), { ...entry, tracked: true });
+      entries.set(occurrenceKey(entry.activityId, entry.date), { ...entry, tracked: entry.tracked ?? true });
     }
   }
   return [...entries.values()].sort((a, b) =>

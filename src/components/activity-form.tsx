@@ -14,6 +14,7 @@ import { heavyClick, softTick } from "@/utils/haptics";
 import { timeForStorage } from "@/utils/time";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { randomUUID } from "expo-crypto";
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -48,7 +49,7 @@ export default function ActivityForm({
     updateActivity,
     deleteActivity,
     ready,
-    error: storageError,
+    error: loadError,
   } = useActivities();
   const editing = activity !== undefined;
   const [title, setTitle] = useState(activity?.title ?? "");
@@ -74,6 +75,7 @@ export default function ActivityForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const creationId = useRef<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const busy = saving || deleting;
@@ -122,7 +124,10 @@ export default function ActivityForm({
         list,
       };
       if (activity) await updateActivity(activity.id, data);
-      else await addActivity(data);
+      else {
+        creationId.current ??= randomUUID();
+        await addActivity(data, creationId.current);
+      }
       close();
     } catch {
       setErrors({
@@ -307,9 +312,9 @@ export default function ActivityForm({
           </View>
 
           {errorText("save")}
-          {storageError && (
+          {loadError && (
             <Text accessibilityRole="alert" style={{ color: colors.text }}>
-              {storageError}
+              {loadError}
             </Text>
           )}
           <Pressable

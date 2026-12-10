@@ -23,13 +23,13 @@ export default function LoginScreen() {
   const { colors } = useAppTheme();
   const { iniciarSesion: guardarSesion } = useSesion();
 
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [cargando, setCargando] = useState(false);
 
   const login = async () => {
-    if (!username.trim() || !password) {
-      Alert.alert("Aviso", "Ingresa tu usuario y contraseña");
+    if (!email.trim() || !password) {
+      Alert.alert("Aviso", "Ingresa tu correo y contraseña");
       return;
     }
 
@@ -38,7 +38,7 @@ export default function LoginScreen() {
     try {
       // solicita los tokens a Django
       const tokens = await iniciarSesion({
-        username: username.trim(),
+        email: email.trim(),
         password,
       });
 
@@ -90,11 +90,15 @@ export default function LoginScreen() {
                 borderColor: colors.border,
               },
             ]}
-            placeholder="Nombre de usuario"
+            placeholder="Correo electrónico"
             placeholderTextColor={colors.secondaryText}
-            value={username}
-            onChangeText={setUsername}
-            autoCapitalize="sentences"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            autoComplete="email"
+            textContentType="emailAddress"
+            accessibilityLabel="Correo electrónico"
             autoCorrect={false}
           />
 
