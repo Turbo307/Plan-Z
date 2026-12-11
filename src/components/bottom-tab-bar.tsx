@@ -1,4 +1,5 @@
 import { useAppTheme } from "@/contexts/app-theme";
+import { useFloatingActions } from "@/contexts/floating-actions";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
@@ -19,9 +20,13 @@ export default function BottomTabBar({
   insets,
 }: BottomTabBarProps) {
   const { colors, darkMode } = useAppTheme();
+  const { setBarContentHeight } = useFloatingActions();
 
   return (
     <View
+      onLayout={({ nativeEvent }) => {
+        setBarContentHeight(nativeEvent.layout.height - insets.bottom);
+      }}
       style={[
         styles.bar,
         {

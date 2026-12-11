@@ -2,7 +2,9 @@ import { ActivitiesProvider } from "@/contexts/activities";
 import { AppThemeProvider, useAppTheme } from "@/contexts/app-theme";
 import { SesionProvider, useSesion } from "@/contexts/sesion";
 import { OnlineProvider } from "@/contexts/online";
+import { RemindersProvider } from "@/contexts/reminders";
 import { Stack } from "expo-router";
+import { FloatingActionsProvider } from "@/contexts/floating-actions";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 function Navegacion() {
@@ -64,11 +66,15 @@ export default function RootLayout() {
   return (
     <AppThemeProvider>
       <OnlineProvider>
-      <SesionProvider>
-        <ActivitiesProvider>
-          <Navegacion />
-        </ActivitiesProvider>
-      </SesionProvider>
+        <SesionProvider>
+          <RemindersProvider>
+            <ActivitiesProvider>
+              <FloatingActionsProvider>
+                <Navegacion />
+              </FloatingActionsProvider>
+            </ActivitiesProvider>
+          </RemindersProvider>
+        </SesionProvider>
       </OnlineProvider>
     </AppThemeProvider>
   );

@@ -14,7 +14,7 @@ export type BoardNote = {
   title: string;
   color: NoteColor;
   items: NoteItem[];
-  // Top-left position relative to the board, independent of the note's height.
+  // Posición de la esquina superior izquierda respecto al tablero, independiente de la altura de la nota.
   x: number;
   y: number;
 };

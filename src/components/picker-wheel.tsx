@@ -1,25 +1,52 @@
-import { type ComponentRef, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useAppTheme } from "@/contexts/app-theme";
 import { lightClick } from "@/utils/haptics";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 const ROW = 48;
 
-export default function PickerWheel({ label, items, selected, onSelect, loop = false, haptic = false }: {
-  label: string; items: { value: number; label: string }[]; selected: number; onSelect: (value: number) => void;
-  loop?: boolean; haptic?: boolean;
+export default function PickerWheel({
+  label,
+  items,
+  selected,
+  onSelect,
+  loop = false,
+  haptic = false,
+}: {
+  label: string;
+  items: { value: number; label: string }[];
+  selected: number;
+  onSelect: (value: number) => void;
+  loop?: boolean;
+  haptic?: boolean;
 }) {
   const { colors, darkMode } = useAppTheme();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const rows = loop ? [...items, ...items, ...items] : items;
-  const [initialOffset] = useState(() => ({ x: 0, y: (Math.max(0, items.findIndex((item) => item.value === selected)) + (loop ? items.length : 0)) * ROW }));
+  const [initialOffset] = useState(() => ({
+    x: 0,
+    y:
+      (Math.max(
+        0,
+        items.findIndex((item) => item.value === selected),
+      ) +
+        (loop ? items.length : 0)) *
+      ROW,
+  }));
   const lastValue = useRef(selected);
   const lastOffset = useRef(initialOffset.y);
   const interacting = useRef(false);
   const dragging = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (timer.current !== null) clearTimeout(timer.current); }, []);
-  useEffect(() => { if (!interacting.current) lastValue.current = selected; }, [selected]);
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!interacting.current) lastValue.current = selected;
+  }, [selected]);
 
   function indexAt(offset: number) {
     return Math.max(0, Math.min(rows.length - 1, Math.round(offset / ROW)));
@@ -36,9 +63,9 @@ export default function PickerWheel({ label, items, selected, onSelect, loop = f
     interacting.current = false;
     const index = indexAt(offset);
     choose(rows[index].value);
-    // Return to the identical middle copy after settling, preserving both
-    // neighbors so the next gesture can continue in either direction.
-    const centered = loop ? items.length + index % items.length : index;
+    // Volver a la copia central idéntica al detenerse, conservando ambas
+    // copias vecinas para que el siguiente gesto pueda continuar en cualquier dirección
+    const centered = loop ? items.length + (index % items.length) : index;
     lastOffset.current = centered * ROW;
     scroll.current?.scrollTo({ y: lastOffset.current, animated: false });
   }
@@ -48,7 +75,9 @@ export default function PickerWheel({ label, items, selected, onSelect, loop = f
   }
   return (
     <View style={styles.column}>
-      <Text style={[styles.heading, { color: colors.secondaryText }]}>{label}</Text>
+      <Text style={[styles.heading, { color: colors.secondaryText }]}>
+        {label}
+      </Text>
       <ScrollView
         ref={scroll}
         style={styles.wheel}
@@ -70,7 +99,10 @@ export default function PickerWheel({ label, items, selected, onSelect, loop = f
           if (loop || haptic) choose(rows[indexAt(lastOffset.current)].value);
           if (!dragging.current) finishWhenIdle();
         }}
-        onMomentumScrollEnd={(event) => { dragging.current = false; finish(event.nativeEvent.contentOffset.y); }}
+        onMomentumScrollEnd={(event) => {
+          dragging.current = false;
+          finish(event.nativeEvent.contentOffset.y);
+        }}
         onScrollEndDrag={(event) => {
           dragging.current = false;
           lastOffset.current = event.nativeEvent.contentOffset.y;
@@ -87,13 +119,39 @@ export default function PickerWheel({ label, items, selected, onSelect, loop = f
               if (timer.current !== null) clearTimeout(timer.current);
               interacting.current = false;
               choose(item.value);
-              const centered = loop ? items.length + index % items.length : index;
+              const centered = loop
+                ? items.length + (index % items.length)
+                : index;
               lastOffset.current = centered * ROW;
-              scroll.current?.scrollTo({ y: lastOffset.current, animated: !loop });
+              scroll.current?.scrollTo({
+                y: lastOffset.current,
+                animated: !loop,
+              });
             }}
-            style={[styles.wheelItem, item.value === selected && { backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1 }]}
+            style={[
+              styles.wheelItem,
+              item.value === selected && {
+                backgroundColor: colors.background,
+                borderColor: colors.border,
+                borderWidth: 1,
+              },
+            ]}
           >
-            <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: item.value === selected ? (darkMode ? colors.grass : colors.forest) : colors.secondaryText, fontWeight: item.value === selected ? "700" : "400" }}>{item.label}</Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={{
+                color:
+                  item.value === selected
+                    ? darkMode
+                      ? colors.grass
+                      : colors.forest
+                    : colors.secondaryText,
+                fontWeight: item.value === selected ? "700" : "400",
+              }}
+            >
+              {item.label}
+            </Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -106,5 +164,11 @@ const styles = StyleSheet.create({
   heading: { textAlign: "center", fontWeight: "600" },
   wheel: { height: ROW * 3 },
   wheelContent: { paddingVertical: ROW },
-  wheelItem: { height: ROW, alignItems: "center", justifyContent: "center", borderRadius: 10, paddingHorizontal: 4 },
+  wheelItem: {
+    height: ROW,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 10,
+    paddingHorizontal: 4,
+  },
 });

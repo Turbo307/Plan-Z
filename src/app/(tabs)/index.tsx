@@ -1,11 +1,12 @@
 import ActivitiesNotice from "@/components/activities-notice";
+import { FLOATING_ACTION, useFloatingActions } from "@/contexts/floating-actions";
 import ActivityCompletion from "@/components/activity-completion";
 import ActivityEditTarget from "@/components/activity-edit-target";
 import { useActivities } from "@/contexts/activities";
 import { useAppTheme } from "@/contexts/app-theme";
 import { useSesion } from "@/contexts/sesion";
-import { useLocalToday } from "@/hooks/use-local-today";
 import { useActivityWeek } from "@/hooks/use-activity-week";
+import { useLocalToday } from "@/hooks/use-local-today";
 import { dateKey } from "@/utils/activity";
 import {
   occurrencesForDates,
@@ -94,6 +95,7 @@ function formatDate(date: Date): string {
 
 export default function HomeScreen() {
   const { darkMode, colors } = useAppTheme();
+  const { right: floatingRight } = useFloatingActions();
   const {
     activities: savedActivities,
     occurrences,
@@ -420,7 +422,7 @@ export default function HomeScreen() {
               ]}
             >
               <Text style={[styles.emptyText, { color: colors.secondaryText }]}>
-                No hay actividades registradas para este dia.
+                No hay actividades registradas para el dia de hoy :c
               </Text>
             </View>
           ) : (
@@ -467,7 +469,7 @@ export default function HomeScreen() {
                   </View>
 
                   <View style={styles.activityInfo}>
-                    {/* Recreate the native text when its decoration changes. */}
+                    {/* Recrear el texto nativo cuando su decoración cambia. */}
                     <Text
                       key={activity.completed ? "completed" : "pending"}
                       style={[
@@ -498,16 +500,18 @@ export default function HomeScreen() {
         style={[
           styles.floatingButton,
           {
-            position: "absolute",
-            right: 22,
-            bottom: 20,
+            right: floatingRight,
             backgroundColor: pastDay ? "#808080" : colors.forest,
           },
         ]}
         accessibilityRole="button"
         accessibilityLabel="Nueva actividad"
         accessibilityState={{ disabled: pastDay }}
-        accessibilityHint={pastDay ? "Solo puedes crear actividades desde hoy." : "Crear una actividad para el día seleccionado."}
+        accessibilityHint={
+          pastDay
+            ? "Solo puedes crear actividades desde hoy."
+            : "Crear una actividad para el día seleccionado."
+        }
         onPress={() => {
           if (pastDay) {
             warningFeedback();
@@ -759,11 +763,10 @@ const styles = StyleSheet.create({
 
   floatingButton: {
     position: "absolute",
-    right: 22,
-    bottom: 20,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    bottom: FLOATING_ACTION.gap,
+    width: FLOATING_ACTION.size,
+    height: FLOATING_ACTION.size,
+    borderRadius: FLOATING_ACTION.size / 2,
     justifyContent: "center",
     alignItems: "center",
     elevation: 5,

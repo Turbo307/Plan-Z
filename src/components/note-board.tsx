@@ -37,19 +37,18 @@ export default function NoteBoard({ owner }: { owner: string }) {
   const selected = notes.find((note) => note.id === selectedId);
   const accent = darkMode ? colors.grass : colors.forest;
 
-  const select = useCallback(
-    (id: string) => {
-      setSelectedId(id);
-    },
-    [],
-  );
+  const select = useCallback((id: string) => {
+    setSelectedId(id);
+  }, []);
 
   const move = useCallback(
     (id: string, x: number, y: number) => {
-      update((previous) =>
-        [...previous.filter((note) => note.id !== id),
-          ...previous.filter((note) => note.id === id).map((note) => ({ ...note, x: clamp(x), y: clamp(y) }))],
-      );
+      update((previous) => [
+        ...previous.filter((note) => note.id !== id),
+        ...previous
+          .filter((note) => note.id === id)
+          .map((note) => ({ ...note, x: clamp(x), y: clamp(y) })),
+      ]);
     },
     [update],
   );
@@ -84,7 +83,7 @@ export default function NoteBoard({ owner }: { owner: string }) {
         ),
       );
     } else {
-      const id = newNoteId.current ??= randomUUID();
+      const id = (newNoteId.current ??= randomUUID());
       saved = await update((previous) => [
         ...previous.filter((note) => note.id !== id),
         {
@@ -212,9 +211,6 @@ export default function NoteBoard({ owner }: { owner: string }) {
         {ready && notes.length === 0 && (
           <View pointerEvents="none" style={styles.empty}>
             <Ionicons name="albums-outline" size={36} color={accent} />
-            <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              Tus ideas empiezan aquí
-            </Text>
             <Text style={{ color: colors.secondaryText, textAlign: "center" }}>
               Toca + para crear tu primer post-it.
             </Text>
@@ -242,9 +238,11 @@ export default function NoteBoard({ owner }: { owner: string }) {
           numberOfLines={1}
           style={[styles.selection, { color: colors.secondaryText }]}
         >
-          {saving ? "Guardando en tu cuenta…" : selected
-            ? `Viendo: ${selected.title || "Sin título"}`
-            : `${notes.length} notas`}
+          {saving
+            ? "Guardando en tu cuenta…"
+            : selected
+              ? `Viendo: ${selected.title || "Sin título"}`
+              : `${notes.length} notas`}
         </Text>
       </View>
       {notes.length > 0 && (
@@ -324,7 +322,10 @@ export default function NoteBoard({ owner }: { owner: string }) {
                   const saved = await update((previous) =>
                     previous.filter((note) => note.id !== deleting.id),
                   );
-                  if (saved) { setSelectedId(null); setDeleting(null); }
+                  if (saved) {
+                    setSelectedId(null);
+                    setDeleting(null);
+                  }
                 }}
               >
                 <Text style={{ color: "#FFFFFF", fontWeight: "700" }}>

@@ -9,7 +9,7 @@ import { useOnline } from "@/contexts/online";
 import { loadActivity } from "@/services/activities";
 import type { SavedActivity } from "@/utils/activity";
 
-// Keep the loaded edit form mounted across reconnects so its draft stays in memory.
+// Mantener montado el formulario de edición durante las reconexiones para conservar su borrador en memoria.
 function EditActivity({ id }: { id: string }) {
   const { activities } = useActivities();
   const { colors } = useAppTheme();

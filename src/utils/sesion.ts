@@ -9,7 +9,7 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
   queue = result.catch(() => undefined);
   return result;
 }
-// One serialized value prevents mixing access/refresh from different rotations.
+// Un único valor serializado evita mezclar tokens de acceso y renovación de distintas renovaciones.
 export function guardarSesion(tokens: Tokens): Promise<void> {
   return enqueue(() => SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(tokens)));
 }

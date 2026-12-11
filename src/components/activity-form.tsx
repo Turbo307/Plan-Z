@@ -1,6 +1,12 @@
 import ActivityDateField from "@/components/activity-date-field";
 import ActivityTimeField from "@/components/activity-time-field";
+import ActivityVoiceInput, { ActivityVoiceButton } from "@/components/activity-voice-input";
+import { useActivityVoice } from "@/hooks/use-activity-voice";
+import { parseActivityCommand, type ActivityField, type ParsedActivity } from "@/services/activity-parser";
+import type { VoiceResult } from "@/services/activity-voice-session";
+import { useOnline } from "@/contexts/online";
 import { useActivities } from "@/contexts/activities";
+import { useReminders } from "@/contexts/reminders";
 import { useAppTheme } from "@/contexts/app-theme";
 import {
   dateKey,
@@ -18,6 +24,7 @@ import { randomUUID } from "expo-crypto";
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -44,6 +51,8 @@ export default function ActivityForm({
   initialDate?: string;
 }) {
   const { colors, darkMode } = useAppTheme();
+  const { available } = useOnline();
+  const { enable: enableReminders } = useReminders();
   const {
     addActivity,
     updateActivity,
@@ -62,13 +71,13 @@ export default function ActivityForm({
     ),
   );
   const [time, setTime] = useState(activity?.time ?? "");
-  const [reminder, setReminder] = useState<(typeof REMINDERS)[number]>(
-    activity?.reminder ?? "15 minutos antes",
+  const [reminder, setReminder] = useState<(typeof REMINDERS)[number] | null>(
+    activity?.reminder ?? "A la hora",
   );
-  const [recurrence, setRecurrence] = useState<(typeof RECURRENCES)[number]>(
+  const [recurrence, setRecurrence] = useState<(typeof RECURRENCES)[number] | null>(
     activity?.recurrence ?? "No repetir",
   );
-  const [list, setList] = useState<(typeof LISTS)[number]>(
+  const [list, setList] = useState<(typeof LISTS)[number] | null>(
     activity?.list ?? "Personal",
   );
   const [showReminders, setShowReminders] = useState(false);
@@ -78,7 +87,10 @@ export default function ActivityForm({
   const creationId = useRef<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const busy = saving || deleting;
+  const [voiceIssues, setVoiceIssues] = useState<ParsedActivity["issues"]>({});
+  const [voiceApplied, setVoiceApplied] = useState(false);
+  const voice = useActivityVoice(receiveVoice, !editing && !saving && !deleting);
+  const busy = saving || deleting || voice.phase !== "idle";
   const danger = darkMode ? "#FF8A80" : "#C62828";
   const accent = darkMode ? colors.grass : colors.forest;
   const fieldStyle = [
@@ -91,16 +103,39 @@ export default function ActivityForm({
   ];
 
   function close() {
+    voice.cancel();
     if (router.canGoBack()) router.back();
     else router.replace("/");
   }
 
+  function changed(field: ActivityField) {
+    setVoiceIssues(previous => { const next = { ...previous }; delete next[field]; return next; });
+    setErrors(previous => { const next = { ...previous }; delete next[field]; return next; });
+  }
+
+  function applyVoice(result: ParsedActivity) {
+    setTitle(result.fields.title ?? "");
+    setDate(result.fields.date ? displayDate(result.fields.date) : "");
+    setTime(result.fields.time ?? "");
+    setReminder(result.fields.reminder);
+    setRecurrence(result.fields.recurrence);
+    setList(result.fields.list);
+    setVoiceIssues(result.issues);
+    setErrors({});
+    setVoiceApplied(true);
+  }
+
+  function receiveVoice(result: VoiceResult) {
+    const parsed = parseActivityCommand(result.transcript, result.reference);
+    applyVoice(parsed);
+  }
+
   async function save() {
-    if (savingRef.current || !ready) return;
+    if (savingRef.current || !ready || voice.phase !== "idle") return;
     softTick();
     const parsedDate = parseActivityDate(date);
     const savedTime = timeForStorage(time);
-    const nextErrors: Record<string, string> = {};
+    const nextErrors: Record<string, string> = { ...voiceIssues };
     if (!title.trim()) nextErrors.title = "Escribe el nombre de la actividad.";
     if (
       parsedDate &&
@@ -110,8 +145,11 @@ export default function ActivityForm({
       nextErrors.date = "Elige una fecha de hoy en adelante.";
     if (!parsedDate) nextErrors.date = "Escribe una fecha válida: DD/MM/AAAA.";
     if (!savedTime) nextErrors.time = "Selecciona una hora válida con AM o PM.";
+    if (!reminder) nextErrors.reminder = "Selecciona un recordatorio.";
+    if (!recurrence) nextErrors.recurrence = "Selecciona una recurrencia.";
+    if (!list) nextErrors.list = "Selecciona una lista.";
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length || !parsedDate || !savedTime) return;
+    if (Object.keys(nextErrors).length || !parsedDate || !savedTime || !reminder || !recurrence || !list) return;
     savingRef.current = true;
     setSaving(true);
     try {
@@ -127,6 +165,9 @@ export default function ActivityForm({
       else {
         creationId.current ??= randomUUID();
         await addActivity(data, creationId.current);
+      }
+      if (reminder !== "Sin recordatorio" && Platform.OS !== "web") {
+        await enableReminders();
       }
       close();
     } catch {
@@ -158,10 +199,11 @@ export default function ActivityForm({
     }
   }
 
-  function errorText(key: string) {
-    return errors[key] ? (
+  function errorText(key: ActivityField | "save") {
+    const message = errors[key] ?? (key !== "save" ? voiceIssues[key] : undefined);
+    return message ? (
       <Text accessibilityRole="alert" style={{ color: colors.text }}>
-        {errors[key]}
+        {message}
       </Text>
     ) : null;
   }
@@ -177,7 +219,7 @@ export default function ActivityForm({
       >
         <View style={styles.header}>
           <Pressable
-            disabled={busy}
+            disabled={saving || deleting}
             accessibilityRole="button"
             accessibilityLabel="Volver"
             onPress={close}
@@ -206,6 +248,9 @@ export default function ActivityForm({
             </Pressable>
           )}
         </View>
+        {!editing && <View style={styles.voicePanel}>
+          <ActivityVoiceInput voice={voice} disabled={saving || deleting || !available} applied={voiceApplied} />
+        </View>}
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -223,7 +268,7 @@ export default function ActivityForm({
               keyboardAppearance={darkMode ? "dark" : "light"}
               style={fieldStyle}
               value={title}
-              onChangeText={setTitle}
+              onChangeText={value => { changed("title"); setTitle(value); }}
               maxLength={120}
               editable={!busy}
             />
@@ -235,7 +280,7 @@ export default function ActivityForm({
               <Text style={[styles.label, { color: colors.text }]}>Fecha</Text>
               <ActivityDateField
                 value={date}
-                onChange={setDate}
+                onChange={value => { changed("date"); setDate(value); }}
                 disabled={busy}
               />
               {errorText("date")}
@@ -244,7 +289,7 @@ export default function ActivityForm({
               <Text style={[styles.label, { color: colors.text }]}>Hora</Text>
               <ActivityTimeField
                 value={time}
-                onChange={setTime}
+                onChange={value => { changed("time"); setTime(value); }}
                 disabled={busy}
               />
               {errorText("time")}
@@ -258,7 +303,7 @@ export default function ActivityForm({
             <Pressable
               disabled={busy}
               accessibilityRole="button"
-              accessibilityLabel={`Recordatorio: ${reminder}`}
+              accessibilityLabel={`Recordatorio: ${reminder ?? "sin seleccionar"}`}
               accessibilityState={{ expanded: showReminders }}
               onPress={() => {
                 softTick();
@@ -268,7 +313,7 @@ export default function ActivityForm({
             >
               <Ionicons name="notifications-outline" size={21} color={accent} />
               <Text style={[styles.flex, { color: colors.text }]}>
-                {reminder}
+                {reminder ?? "Seleccionar recordatorio"}
               </Text>
               <Ionicons
                 name={showReminders ? "chevron-up" : "chevron-down"}
@@ -282,11 +327,13 @@ export default function ActivityForm({
                 selected={reminder}
                 disabled={busy}
                 onSelect={(value) => {
+                  changed("reminder");
                   setReminder(value);
                   setShowReminders(false);
                 }}
               />
             )}
+            {errorText("reminder")}
           </View>
 
           <View style={styles.field}>
@@ -296,9 +343,10 @@ export default function ActivityForm({
             <Options
               options={RECURRENCES}
               selected={recurrence}
-              onSelect={setRecurrence}
+              onSelect={value => { changed("recurrence"); setRecurrence(value); }}
               disabled={busy}
             />
+            {errorText("recurrence")}
           </View>
 
           <View style={styles.field}>
@@ -306,9 +354,10 @@ export default function ActivityForm({
             <Options
               options={LISTS}
               selected={list}
-              onSelect={setList}
+              onSelect={value => { changed("list"); setList(value); }}
               disabled={busy}
             />
+            {errorText("list")}
           </View>
 
           {errorText("save")}
@@ -345,6 +394,8 @@ export default function ActivityForm({
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
+      {!editing && <ActivityVoiceButton voice={voice} disabled={saving || deleting || !available}
+        onStart={() => { Keyboard.dismiss(); void voice.startHeld(); }} />}
       <Modal
         visible={confirmDelete}
         transparent
@@ -417,7 +468,7 @@ function Options<T extends string>({
   disabled,
 }: {
   options: readonly T[];
-  selected: T;
+  selected: T | null;
   onSelect: (value: T) => void;
   disabled: boolean;
 }) {
@@ -509,12 +560,13 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 20,
-    paddingBottom: 32,
+    paddingBottom: 100,
     gap: 24,
     width: "100%",
     maxWidth: 640,
     alignSelf: "center",
   },
+  voicePanel: { paddingHorizontal: 20, width: "100%", maxWidth: 640, alignSelf: "center" },
   field: { gap: 10 },
   label: { fontSize: 15, fontWeight: "600" },
   input: {

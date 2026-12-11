@@ -1,4 +1,5 @@
 import { authenticatedRequest } from "./api";
+import { reportActivityChange } from "./activity-changes";
 import { type NewActivity, type SavedActivity, RECURRENCES, REMINDERS } from "@/utils/activity";
 import type { ActivityOccurrence } from "@/utils/activity-progress";
 
@@ -41,19 +42,24 @@ export async function saveActivity(activity: NewActivity, id: string, editing: b
   const list = lists.find((entry) => entry.nombre === activity.list);
   if (!list) throw new Error("La lista no está disponible en tu cuenta.");
   const frequency = frequencies[RECURRENCES.indexOf(activity.recurrence)];
-  return authenticatedRequest<ActivityDto>(editing ? `/api/actividades/${id}/` : "/api/actividades/", {
+  const saved = await authenticatedRequest<ActivityDto>(editing ? `/api/actividades/${id}/` : "/api/actividades/", {
     method: editing ? "PATCH" : "POST",
     body: JSON.stringify({ id, titulo: activity.title, fecha_inicio: activity.date, hora_inicio: activity.time,
       zona_horaria: zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
       lista: list.id, recordatorio_minutos: minutes[REMINDERS.indexOf(activity.reminder)],
       recurrencia: frequency ? { frecuencia: frequency, intervalo: 1, fecha_fin: null } : null }),
   });
+  reportActivityChange({ id });
+  return saved;
 }
-export function archiveActivity(id: string) {
-  return authenticatedRequest<void>(`/api/actividades/${id}/`, { method: "DELETE" });
+export async function archiveActivity(id: string) {
+  await authenticatedRequest<void>(`/api/actividades/${id}/`, { method: "DELETE" });
+  reportActivityChange({ id });
 }
-export function completeActivity(id: string, date: string, completed: boolean) {
-  return authenticatedRequest(`/api/actividades/${id}/completar/`, {
+export async function completeActivity(id: string, date: string, completed: boolean) {
+  const result = await authenticatedRequest(`/api/actividades/${id}/completar/`, {
     method: "PUT", body: JSON.stringify({ fecha: date, completada: completed }),
   });
+  reportActivityChange({ id, date });
+  return result;
 }

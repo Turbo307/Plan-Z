@@ -137,10 +137,10 @@ export function OnlineProvider({ children }: PropsWithChildren) {
             accessibilityRole="header"
             style={{ color: colors.text, fontSize: 23, fontWeight: "700" }}
           >
-            Conexión no disponible
+            Conectando con el server
           </Text>
           <Text style={{ color: colors.text, textAlign: "center" }}>
-            Error de conexion a Plan-Z xD
+            cargando shaders a Plan-Z xD
           </Text>
           <Pressable
             accessibilityRole="button"

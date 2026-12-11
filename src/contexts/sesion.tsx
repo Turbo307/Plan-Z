@@ -1,8 +1,11 @@
-import { ApiError, obtenerPerfil, sessionClient, type Tokens, type Usuario } from "@/services/api";
-import { useOnline } from "./online";
 import {
-  obtenerAccessToken,
-} from "@/utils/sesion";
+  ApiError,
+  obtenerPerfil,
+  sessionClient,
+  type Tokens,
+  type Usuario,
+} from "@/services/api";
+import { obtenerAccessToken } from "@/utils/sesion";
 import {
   createContext,
   useCallback,
@@ -12,6 +15,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
+import { useOnline } from "./online";
 
 type SesionContextValue = {
   sesion: string | null;
@@ -34,10 +38,14 @@ export function SesionProvider({ children }: PropsWithChildren) {
   const [error, setError] = useState<string | null>(null);
   const [intento, setIntento] = useState(0);
 
-  useEffect(() => sessionClient.subscribe((tokens) => {
-    setSesion(tokens?.access ?? null);
-    if (!tokens) setUsuario(null);
-  }), []);
+  useEffect(
+    () =>
+      sessionClient.subscribe((tokens) => {
+        setSesion(tokens?.access ?? null);
+        if (!tokens) setUsuario(null);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!available) return;
@@ -65,13 +73,16 @@ export function SesionProvider({ children }: PropsWithChildren) {
               setSesion(null);
             }
           } catch {
-            if (activo) setError("No se pudo limpiar la sesión. Intenta de nuevo.");
+            if (activo)
+              setError("No se pudo limpiar la sesión. Intenta de nuevo.");
           }
         } else {
           // Un fallo de red o del servidor no equivale a una sesión inválida.
-          setError(err instanceof ApiError
-            ? `El servicio de sesión no está disponible (HTTP ${err.status}). Intenta de nuevo.`
-            : "No se pudo verificar tu sesión. El servidor no está disponible o no se pudo leer la sesión guardada. Intenta de nuevo.");
+          setError(
+            err instanceof ApiError
+              ? `El servicio de sesión no está disponible (HTTP ${err.status}). Intenta de nuevo.`
+              : "No se pudo verificar tu sesión. El servidor no está disponible o no se pudo leer la sesión guardada. Intenta de nuevo.",
+          );
         }
       } finally {
         if (activo) setCargando(false);
@@ -97,12 +108,14 @@ export function SesionProvider({ children }: PropsWithChildren) {
       setSesion(null);
       setError(null);
     } catch {
-      setError("No se pudo limpiar la sesión guardada. Intenta de nuevo.");
+      setError(
+        "No se pudo limpiar la sesión guardada puedes intentar de nuevo",
+      );
     }
   }, []);
 
   const iniciarSesion = useCallback(async (tokens: Tokens) => {
-    // Identify the account from the authenticated server profile.
+    // Identificar la cuenta mediante el perfil autenticado del servidor
     const perfil = await obtenerPerfil(tokens.access);
     await sessionClient.start(tokens);
     setUsuario(perfil);
@@ -116,8 +129,26 @@ export function SesionProvider({ children }: PropsWithChildren) {
   }, []);
 
   const value = useMemo(
-    () => ({ sesion, usuario, cargando, error, reintentarSesion, volverAlLogin, iniciarSesion, cerrarSesion }),
-    [sesion, usuario, cargando, error, reintentarSesion, volverAlLogin, iniciarSesion, cerrarSesion],
+    () => ({
+      sesion,
+      usuario,
+      cargando,
+      error,
+      reintentarSesion,
+      volverAlLogin,
+      iniciarSesion,
+      cerrarSesion,
+    }),
+    [
+      sesion,
+      usuario,
+      cargando,
+      error,
+      reintentarSesion,
+      volverAlLogin,
+      iniciarSesion,
+      cerrarSesion,
+    ],
   );
 
   return (

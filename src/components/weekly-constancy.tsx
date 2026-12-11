@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { useAppTheme } from "@/contexts/app-theme";
 import ActivityEditTarget from "@/components/activity-edit-target";
+import { useAppTheme } from "@/contexts/app-theme";
 import { LISTS } from "@/utils/activity";
 import {
   localDate,
@@ -107,13 +107,13 @@ export default function WeeklyConstancy({
         </View>
         <Text style={[styles.description, { color: colors.secondaryText }]}>
           {summary.total === 0
-            ? "No tienes actividades programadas para esta semana."
-            : "El porcentaje considera las realizadas y las no realizadas de dias terminados."}
+            ? "No tienes actividades programadas para esta semana"
+            : "El porcentaje considera las realizadas y las no realizadas de dias terminados"}
         </Text>
         {summary.untracked > 0 && (
           <Text style={[styles.description, { color: colors.secondaryText }]}>
             {summary.untracked} actividades anteriores al inicio del seguimiento
-            no entran en el porcentaje.
+            no entran en el porcentaje
           </Text>
         )}
       </View>

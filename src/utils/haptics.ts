@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
 
-// Haptics are optional: unavailable hardware must not interrupt navigation.
+// La respuesta háptica es opcional: la falta de hardware compatible no debe interrumpir la navegación.
 export function heavyClick() {
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
 }
