@@ -408,7 +408,7 @@ export default function HomeScreen() {
         {/* encabezado de actividades */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Actividades de hoy
+            Actividades
           </Text>
         </View>
 
