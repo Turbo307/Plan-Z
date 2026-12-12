@@ -48,6 +48,8 @@ export function useActivityVoice(
     ...state,
     start: session.start,
     startHeld: session.startHeld,
+    checkMicrophoneAccess: session.checkMicrophoneAccess,
+    dismissMicrophonePermission: session.dismissMicrophonePermission,
     release: session.release,
     stop: session.stop,
     cancel: session.cancel,

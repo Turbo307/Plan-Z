@@ -115,7 +115,7 @@ export function SesionProvider({ children }: PropsWithChildren) {
   }, []);
 
   const iniciarSesion = useCallback(async (tokens: Tokens) => {
-    // Identificar la cuenta mediante el perfil autenticado del servidor
+    // Identifica la cuenta mediante el perfil autenticado del servidor
     const perfil = await obtenerPerfil(tokens.access);
     await sessionClient.start(tokens);
     setUsuario(perfil);

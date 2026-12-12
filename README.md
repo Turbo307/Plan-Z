@@ -1,4 +1,4 @@
-# Plan-Z
+﻿# Plan-Z
 
 Aplicación para Android e iOS con Expo SDK 58, React Native, Expo Router y TypeScript, usa una API de Django para guardar actividades, historial y post-its
 
@@ -148,13 +148,3 @@ Estas reglas se aplican al completar el formulario por voz
 - Si un dato se menciona pero no se entiende queda pendiente de selección, los errores aparecen junto al campo correspondiente
 - Los recordatorios disponibles son a la hora, 5, 15, 30 o 60 minutos antes, o ninguno
 - Las repeticiones en varios días semanales y los intervalos personalizados no se sustituyen por otra opción, deben revisarse manualmente
-
-## Verificar el proyecto
-
-```sh
-npx expo lint
-npx tsc --noEmit
-npx expo export --platform android --output-dir tmp/online-export
-```
-
-La carpeta de pruebas automatizadas ya no está en este proyecto, además de estas comprobaciones conviene probar en teléfonos Android e iOS el inicio de sesión, las actividades, el tablero, los permisos, los recordatorios y el dictado

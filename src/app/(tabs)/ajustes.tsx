@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAppTheme } from "@/contexts/app-theme";
+import PermissionCards from "@/components/permission-cards";
 import { useSesion } from "@/contexts/sesion";
 import { obtenerPerfil, type Usuario } from "@/services/api";
 import { RemoteLogoutError } from "@/services/session-client";
@@ -45,9 +46,7 @@ export default function AjustesScreen() {
     } catch (err) {
       setUsuario(null);
       setError(
-        err instanceof Error
-          ? err.message
-          : "No fue posible obtener el perfil.",
+        err instanceof Error ? err.message : "No fue posible obtener el perfil",
       );
     } finally {
       setCargando(false);
@@ -67,9 +66,14 @@ export default function AjustesScreen() {
       setUsuario(null);
     } catch (err) {
       if (err instanceof RemoteLogoutError) {
-        Alert.alert("Sesión cerrada en este dispositivo", "No se pudo confirmar el cierre en el servidor. La credencial remota seguirá vigente hasta que venza o sea revocada.");
+        Alert.alert(
+          "Sesión cerrada en este dispositivo",
+          "No se pudo confirmar el cierre en el servidor. La credencial remota seguirá vigente hasta que venza o sea revocada.",
+        );
       } else {
-        setError("No se pudo eliminar la sesión de este dispositivo. Intenta de nuevo.");
+        setError(
+          "No se pudo eliminar la sesión de este dispositivo. Intenta de nuevo.",
+        );
       }
     }
   };
@@ -87,7 +91,9 @@ export default function AjustesScreen() {
           <Text style={[styles.title, { color: colors.text }]}>Ajustes</Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={darkMode ? "Activar modo claro" : "Activar modo oscuro"}
+            accessibilityLabel={
+              darkMode ? "Activar modo claro" : "Activar modo oscuro"
+            }
             onPress={cambiarTema}
             style={[styles.themeButton, { backgroundColor: colors.surface }]}
           >
@@ -140,6 +146,8 @@ export default function AjustesScreen() {
             </View>
           ) : null}
         </View>
+
+        <PermissionCards />
 
         <Pressable
           onPress={cerrarSesion}

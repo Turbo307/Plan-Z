@@ -1,5 +1,3 @@
-# Más información https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
-
 # dependencias
 node_modules/
 

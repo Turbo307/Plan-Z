@@ -41,7 +41,7 @@ export async function reminderPermissionStatus(request = false) {
     await Notifications.setNotificationChannelAsync(channelId, {
       name: "Recordatorios de actividades",
       importance: AndroidImportance.HIGH,
-      // Omitir sound para usar el sonido predeterminado de Android. Una cadena aquí indica un archivo personalizado incluido en la app.
+      // omitir sound para usar el sonido predeterminado de Android, una cadena aquí indica un archivo personalizado incluido en la app.
     });
   }
   let permission = await Notifications.getPermissionsAsync();
@@ -58,21 +58,6 @@ export async function reminderPermissionStatus(request = false) {
 
 export async function reminderPermission(request = false) {
   return (await reminderPermissionStatus(request)).allowed;
-}
-
-/** Omitir los cálculos de agenda y fechas para probar la presentación en un teléfono real. */
-export async function sendReminderTest(owner: string) {
-  if (!(await reminderPermission()))
-    throw new Error("Las notificaciones no tienen permiso en este teléfono.");
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: "Prueba de Plan Z",
-      body: "Las notificaciones locales funcionan en este teléfono.",
-      sound: "default",
-      data: { kind: REMINDER_KIND, owner },
-    },
-    trigger: { channelId },
-  });
 }
 
 export async function scheduledReminderCount(owner: string) {

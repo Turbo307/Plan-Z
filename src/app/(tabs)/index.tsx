@@ -1,9 +1,12 @@
 import ActivitiesNotice from "@/components/activities-notice";
-import { FLOATING_ACTION, useFloatingActions } from "@/contexts/floating-actions";
 import ActivityCompletion from "@/components/activity-completion";
 import ActivityEditTarget from "@/components/activity-edit-target";
 import { useActivities } from "@/contexts/activities";
 import { useAppTheme } from "@/contexts/app-theme";
+import {
+  FLOATING_ACTION,
+  useFloatingActions,
+} from "@/contexts/floating-actions";
 import { useSesion } from "@/contexts/sesion";
 import { useActivityWeek } from "@/hooks/use-activity-week";
 import { useLocalToday } from "@/hooks/use-local-today";
@@ -422,7 +425,7 @@ export default function HomeScreen() {
               ]}
             >
               <Text style={[styles.emptyText, { color: colors.secondaryText }]}>
-                No hay actividades registradas para el dia de hoy :c
+                No tienes actividades registradas para el dia seleccionado :c
               </Text>
             </View>
           ) : (

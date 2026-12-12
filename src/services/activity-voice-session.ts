@@ -7,6 +7,7 @@ export type VoiceState = {
   preparation: string | null;
   downloadLocale: string | null;
   notice: string | null;
+  microphoneSettingsRequired: boolean;
 };
 export type VoiceResult = { transcript: string; reference: Date };
 
@@ -30,6 +31,7 @@ export class ActivityVoiceSession {
     preparation: null,
     downloadLocale: null,
     notice: null,
+    microphoneSettingsRequired: false,
   };
   private observers = new Set<() => void>();
   private generation = 0;
@@ -138,6 +140,28 @@ export class ActivityVoiceSession {
     }
   };
   startHeld = () => this.start(true);
+  dismissMicrophonePermission = () => {
+    this.update({ microphoneSettingsRequired: false });
+  };
+  checkMicrophoneAccess = async () => {
+    if (this.state.phase !== "idle") return;
+    const generation = this.generation;
+    try {
+      const module = await this.getModule();
+      if (!module || generation !== this.generation) return;
+      const permission = await module.getMicrophonePermissionsAsync();
+      if (generation !== this.generation) return;
+      if (permission.granted) {
+        this.update({ microphoneSettingsRequired: false, error: null });
+      } else {
+        this.cancel();
+        this.update({ microphoneSettingsRequired: true, error: null });
+      }
+    } catch {
+      if (generation === this.generation)
+        this.fail("No se pudo comprobar el permiso del micrófono. Inténtalo de nuevo.");
+    }
+  };
   release = () => {
     this.released = true;
     if (this.state.phase === "preparing") {
@@ -263,29 +287,18 @@ export class ActivityVoiceSession {
         return;
       }
       if (!current()) return;
-      let permission = await this.prepare(
+      const permission = await this.prepare(
         module.getMicrophonePermissionsAsync(),
         "Comprobando permiso de micrófono…",
         "El teléfono no respondió al consultar el permiso. Revisa el permiso de micrófono de Plan Z en los ajustes del teléfono.",
       );
       if (!current()) return;
-      if (!permission.granted && permission.canAskAgain) {
-        permission = await this.prepare(
-          module.requestMicrophonePermissionsAsync(),
-          "Permite el micrófono en la ventana del sistema…",
-          "No se recibió una respuesta al permiso de micrófono, revísalo en los ajustes del teléfono y vuelve a intentarlo",
-          60000,
-        );
-      }
-      if (!current()) return;
       if (!permission.granted) {
-        this.fail(
-          permission.canAskAgain
-            ? "Permite el acceso al micrófono para dictar una actividad"
-            : "Activa el permiso de micrófono de Plan Z en los ajustes del teléfono",
-        );
+        this.cancel();
+        this.update({ microphoneSettingsRequired: true, error: null });
         return;
       }
+      this.update({ microphoneSettingsRequired: false });
       let locale = "es-MX";
       if (this.platform === "android") {
         this.update({ preparation: "Comprobando español en el teléfono …" });
@@ -396,9 +409,7 @@ export class ActivityVoiceSession {
       module.start({
         lang: locale,
         interimResults: true,
-        // El modo continuo de Android introduce un flujo de audio personalizado que algunos reconocedores locales
-        // rechazan con ERROR_CLIENT al detenerse. El reconocimiento normal
-        // sigue emitiendo texto provisional; esta sesión gestiona mantener pulsado y soltar.
+
         continuous: held && this.platform !== "android",
         maxAlternatives: 1,
         requiresOnDeviceRecognition: true,

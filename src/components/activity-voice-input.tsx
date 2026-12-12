@@ -1,5 +1,8 @@
 import { useAppTheme } from "@/contexts/app-theme";
-import { FLOATING_ACTION, useFloatingActions } from "@/contexts/floating-actions";
+import {
+  FLOATING_ACTION,
+  useFloatingActions,
+} from "@/contexts/floating-actions";
 import type { useActivityVoice } from "@/hooks/use-activity-voice";
 import { heavyClick, lightClick } from "@/utils/haptics";
 import { Ionicons } from "@expo/vector-icons";
@@ -12,6 +15,7 @@ import {
   Text,
   View,
 } from "react-native";
+import MicrophonePermissionDialog from "./microphone-permission-dialog";
 
 type Voice = ReturnType<typeof useActivityVoice>;
 
@@ -25,6 +29,7 @@ export function ActivityVoiceButton({
   onStart: () => void;
 }) {
   const started = useRef(false);
+  const longPressed = useRef(false);
   const { right, bottomWithoutTabs } = useFloatingActions();
   const [holding, setHolding] = useState(false);
   const unavailable = disabled || (voice.phase !== "idle" && !holding);
@@ -39,7 +44,14 @@ export function ActivityVoiceButton({
       }}
       disabled={unavailable}
       delayLongPress={250}
+      onPressIn={() => {
+        longPressed.current = false;
+      }}
+      onPress={() => {
+        if (!longPressed.current) void voice.checkMicrophoneAccess();
+      }}
       onLongPress={() => {
+        longPressed.current = true;
         started.current = true;
         setHolding(true);
         heavyClick();
@@ -104,7 +116,7 @@ export default function ActivityVoiceInput({
           <Text
             selectable
             accessibilityLiveRegion="polite"
-            style={[styles.help, { color: colors.text }]}
+            style={[styles.help, { color: "#C62828" }]}
           >
             {voice.transcript}
           </Text>
@@ -125,6 +137,14 @@ export default function ActivityVoiceInput({
         >
           {voice.notice}
         </Text>
+      )}
+      {voice.microphoneSettingsRequired && !active && (
+        <MicrophonePermissionDialog
+          onClose={voice.dismissMicrophonePermission}
+          onGranted={() => {
+            void voice.checkMicrophoneAccess();
+          }}
+        />
       )}
       {voice.downloadLocale && !active && (
         <Pressable

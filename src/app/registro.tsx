@@ -3,15 +3,15 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -57,7 +57,7 @@ export default function RegistroScreen() {
         router.replace("/login");
         Alert.alert(
           "No se pudo iniciar sesión",
-          "Tu cuenta se creó. Intenta iniciar sesión con tus credenciales.",
+          "Tu cuenta se creó, intenta iniciar sesión con tus credenciales.",
         );
       } else {
         Alert.alert(
@@ -89,7 +89,9 @@ export default function RegistroScreen() {
         >
           <Ionicons name="person-add-outline" size={65} color={colors.forest} />
 
-          <Text style={[styles.title, { color: colors.text }]}>Crear cuenta</Text>
+          <Text style={[styles.title, { color: colors.text }]}>
+            Crear cuenta
+          </Text>
 
           <TextInput
             style={[
@@ -174,7 +176,10 @@ export default function RegistroScreen() {
             )}
           </Pressable>
 
-          <Pressable onPress={() => router.replace("/login")} disabled={cargando}>
+          <Pressable
+            onPress={() => router.replace("/login")}
+            disabled={cargando}
+          >
             <Text style={{ color: colors.forest, fontSize: 15 }}>
               Inicia sesión
             </Text>
