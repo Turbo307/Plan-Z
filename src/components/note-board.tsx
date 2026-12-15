@@ -1,6 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { randomUUID } from "expo-crypto";
-import { useCallback, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -24,10 +30,57 @@ import {
 } from "@/utils/board";
 import { heavyClick, selectionTick } from "@/utils/haptics";
 
-export default function NoteBoard({ owner }: { owner: string }) {
+export default function NoteBoard({
+  owner,
+  boardId = "general",
+  name = "Tablero",
+}: {
+  owner: string;
+  boardId?: string;
+  name?: string;
+}) {
   const { colors, darkMode } = useAppTheme();
-  const { notes, ready, error, saving, update, retry } = useBoard(owner);
+  const { notes, ready, error, saving, update, retry } = useBoard(
+    owner,
+    boardId,
+  );
   const [board, setBoard] = useState({ width: 0, height: 0 });
+  const viewport = useRef<ComponentRef<typeof View>>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollY = useRef(0);
+  const viewportTop = useRef(0);
+  const extentRef = useRef(0);
+  const [extent, setExtent] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const contentHeight = Math.max(
+    board.height,
+    extent,
+    ...notes.map((note) => (Math.max(0, note.y) + 1) * board.height),
+  );
+  useEffect(() => {
+    extentRef.current = contentHeight;
+  }, [contentHeight]);
+
+  const getScrollY = useCallback(() => scrollY.current, []);
+  const drag = useCallback(
+    (pointerY: number, bottom: number) => {
+      const height = Math.max(extentRef.current, bottom + 160);
+      extentRef.current = height;
+      setExtent((previous) => Math.max(previous, height));
+      const localY = pointerY - viewportTop.current;
+      const delta = localY > board.height - 64 ? 10 : localY < 64 ? -10 : 0;
+      const next = clamp(
+        scrollY.current + delta,
+        Math.max(0, height - board.height),
+      );
+      if (next !== scrollY.current) {
+        scrollY.current = next;
+        scroll.current?.scrollTo({ y: next, animated: false });
+      }
+      return scrollY.current;
+    },
+    [board.height],
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<BoardNote | null | undefined>(
     undefined,
@@ -43,12 +96,11 @@ export default function NoteBoard({ owner }: { owner: string }) {
 
   const move = useCallback(
     (id: string, x: number, y: number) => {
-      update((previous) => [
-        ...previous.filter((note) => note.id !== id),
-        ...previous
-          .filter((note) => note.id === id)
-          .map((note) => ({ ...note, x: clamp(x), y: clamp(y) })),
-      ]);
+      void update((previous) =>
+        previous.map((note) =>
+          note.id === id ? { ...note, x: clamp(x), y: Math.max(0, y) } : note,
+        ),
+      );
     },
     [update],
   );
@@ -90,7 +142,10 @@ export default function NoteBoard({ owner }: { owner: string }) {
           id,
           ...content,
           x: previous.length % 2 ? 0.52 : 0.03,
-          y: 0.03 + (Math.floor(previous.length / 2) % 3) * 0.25,
+          y:
+            (board.height > 0 ? scrollY.current / board.height : 0) +
+            0.03 +
+            (Math.floor(previous.length / 2) % 3) * 0.25,
         },
       ]);
       if (saved) setSelectedId(id);
@@ -101,11 +156,13 @@ export default function NoteBoard({ owner }: { owner: string }) {
 
   return (
     <SafeAreaView
-      edges={["top", "left", "right"]}
+      edges={["left", "right"]}
       style={[styles.screen, { backgroundColor: colors.background }]}
     >
       <View style={styles.toolbar}>
-        <Text style={[styles.title, { color: colors.text }]}>Tablero</Text>
+        <Text numberOfLines={1} style={[styles.title, { color: colors.text }]}>
+          {name}
+        </Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Crear nota"
@@ -162,9 +219,7 @@ export default function NoteBoard({ owner }: { owner: string }) {
           />
         </Pressable>
       </View>
-      <Text style={[styles.instructions, { color: colors.secondaryText }]}>
-        Toca arriba de la nota para moverla :D
-      </Text>
+
       {error && (
         <View
           style={[styles.error, { backgroundColor: colors.surface }]}
@@ -183,68 +238,77 @@ export default function NoteBoard({ owner }: { owner: string }) {
         </View>
       )}
       <View
+        ref={viewport}
         pointerEvents={saving ? "none" : "auto"}
         style={[
           styles.board,
           { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
-        onLayout={({ nativeEvent: { layout } }) =>
+        onLayout={({ nativeEvent: { layout } }) => {
+          viewport.current?.measureInWindow((_, y) => {
+            viewportTop.current = y;
+          });
           setBoard((previous) =>
             previous.width === layout.width && previous.height === layout.height
               ? previous
               : { width: layout.width, height: layout.height },
-          )
-        }
+          );
+        }}
       >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={() => setSelectedId(null)}
-          accessible={false}
-        />
-        {!ready && !error && (
-          <ActivityIndicator
-            style={styles.loading}
-            color={accent}
-            accessibilityLabel="Cargando notas"
-          />
-        )}
-        {ready && notes.length === 0 && (
-          <View pointerEvents="none" style={styles.empty}>
-            <Ionicons name="albums-outline" size={36} color={accent} />
-            <Text style={{ color: colors.secondaryText, textAlign: "center" }}>
-              Toca + para crear tu primer post-it.
-            </Text>
-          </View>
-        )}
-        {ready &&
-          board.width > 20 &&
-          board.height > 20 &&
-          notes.map((note, layer) => (
-            <BoardNoteCard
-              key={note.id}
-              saving={saving}
-              note={note}
-              board={board}
-              layer={selectedId === note.id ? notes.length + 1 : layer + 1}
-              selected={selectedId === note.id}
-              onSelect={select}
-              onMove={move}
-              onToggle={toggle}
-            />
-          ))}
-      </View>
-      <View style={styles.status}>
-        <Text
-          numberOfLines={1}
-          style={[styles.selection, { color: colors.secondaryText }]}
+        <ScrollView
+          ref={scroll}
+          scrollEnabled={!dragging}
+          onScroll={(event) => {
+            scrollY.current = event.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
+          nestedScrollEnabled
+          contentContainerStyle={{ height: contentHeight }}
         >
-          {saving
-            ? "Guardando en tu cuenta…"
-            : selected
-              ? `Viendo: ${selected.title || "Sin título"}`
-              : `${notes.length} notas`}
-        </Text>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setSelectedId(null)}
+            accessible={false}
+          />
+          {!ready && !error && (
+            <ActivityIndicator
+              style={styles.loading}
+              color={accent}
+              accessibilityLabel="Cargando notas"
+            />
+          )}
+          {ready && notes.length === 0 && (
+            <View pointerEvents="none" style={styles.empty}>
+              <Ionicons name="albums-outline" size={36} color={accent} />
+              <Text
+                style={{ color: colors.secondaryText, textAlign: "center" }}
+              >
+                Toca + para crear tu primer post-it.
+              </Text>
+            </View>
+          )}
+          {ready &&
+            board.width > 20 &&
+            board.height > 20 &&
+            notes.map((note, layer) => (
+              <BoardNoteCard
+                key={note.id}
+                saving={saving}
+                note={note}
+                board={board}
+                layer={selectedId === note.id ? notes.length + 1 : layer + 1}
+                selected={selectedId === note.id}
+                onSelect={select}
+                onMove={move}
+                onToggle={toggle}
+                getScrollY={getScrollY}
+                onDrag={drag}
+                onDragging={setDragging}
+              />
+            ))}
+        </ScrollView>
       </View>
+      <View style={styles.status}></View>
       {notes.length > 0 && (
         <ScrollView
           horizontal
@@ -258,7 +322,13 @@ export default function NoteBoard({ owner }: { owner: string }) {
               accessibilityRole="button"
               accessibilityLabel={`Seleccionar y traer al frente: ${note.title || "Sin título"}`}
               accessibilityState={{ selected: note.id === selectedId }}
-              onPress={() => select(note.id)}
+              onPress={() => {
+                select(note.id);
+                scroll.current?.scrollTo({
+                  y: Math.max(0, note.y * board.height - 20),
+                  animated: true,
+                });
+              }}
               style={[
                 styles.chip,
                 {
@@ -269,7 +339,7 @@ export default function NoteBoard({ owner }: { owner: string }) {
             >
               <Text
                 numberOfLines={1}
-                style={{ color: NOTE_COLORS[note.color].text, fontSize: 12 }}
+                style={{ color: NOTE_COLORS[note.color].text, fontSize: 10 }}
               >
                 {note.title || "Sin título"}
               </Text>
@@ -341,8 +411,14 @@ export default function NoteBoard({ owner }: { owner: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 10 },
-  toolbar: { flexDirection: "row", alignItems: "center", gap: 8 },
+  screen: { flex: 1, paddingHorizontal: 16, paddingTop: 5, paddingBottom: 10 },
+  toolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 6,
+    flexShrink: 0,
+  },
   title: { flex: 1, fontSize: 28, fontWeight: "700" },
   action: {
     width: 44,
@@ -366,17 +442,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingVertical: 10,
+    paddingVertical: 5,
   },
   selection: { flex: 1, fontSize: 11 },
-  selector: { flexGrow: 0, maxHeight: 44 },
-  selectorContent: { gap: 8 },
+  selector: { flexGrow: 0, flexShrink: 0, height: 22, maxHeight: 22 },
+  selectorContent: { gap: 4 },
   chip: {
-    minHeight: 44,
-    maxWidth: 140,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 2,
+    height: 22,
+    maxWidth: 70,
+    paddingHorizontal: 6,
+    borderRadius: 5,
+    borderWidth: 1,
     justifyContent: "center",
   },
   error: {

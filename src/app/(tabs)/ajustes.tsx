@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -16,16 +15,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAppTheme } from "@/contexts/app-theme";
 import PermissionCards from "@/components/permission-cards";
+import SyncNotice from "@/components/sync-notice";
 import { useSesion } from "@/contexts/sesion";
-import { obtenerPerfil, type Usuario } from "@/services/api";
 import { RemoteLogoutError } from "@/services/session-client";
 
 export default function AjustesScreen() {
   const { darkMode, setDarkMode, colors } = useAppTheme();
-  const { cerrarSesion: finalizarSesion } = useSesion();
-
-  const [usuario, setUsuario] = useState<Usuario | null>(null);
-  const [cargando, setCargando] = useState(true);
+  const { cerrarSesion: finalizarSesion, usuario } = useSesion();
+  const cargando = false;
   const [error, setError] = useState("");
 
   function cambiarTema() {
@@ -33,37 +30,10 @@ export default function AjustesScreen() {
     void Haptics.selectionAsync().catch(() => {});
   }
 
-  // Consultar el perfil al entrar a Ajustes
-  const cargarPerfil = useCallback(async () => {
-    setCargando(true);
-    setError("");
-
-    try {
-      const perfil = await obtenerPerfil();
-
-      // guardar datos recibidos
-      setUsuario(perfil);
-    } catch (err) {
-      setUsuario(null);
-      setError(
-        err instanceof Error ? err.message : "No fue posible obtener el perfil",
-      );
-    } finally {
-      setCargando(false);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      cargarPerfil();
-    }, [cargarPerfil]),
-  );
-
   // eliminar tokens y regresar a Login
   const cerrarSesion = async () => {
     try {
       await finalizarSesion();
-      setUsuario(null);
     } catch (err) {
       if (err instanceof RemoteLogoutError) {
         Alert.alert(
@@ -147,6 +117,7 @@ export default function AjustesScreen() {
           ) : null}
         </View>
 
+        <SyncNotice />
         <PermissionCards />
 
         <Pressable

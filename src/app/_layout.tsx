@@ -3,6 +3,7 @@ import { AppThemeProvider, useAppTheme } from "@/contexts/app-theme";
 import { SesionProvider, useSesion } from "@/contexts/sesion";
 import { OnlineProvider } from "@/contexts/online";
 import { RemindersProvider } from "@/contexts/reminders";
+import { SyncProvider } from "@/contexts/sync";
 import { Stack } from "expo-router";
 import { FloatingActionsProvider } from "@/contexts/floating-actions";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -67,13 +68,15 @@ export default function RootLayout() {
     <AppThemeProvider>
       <OnlineProvider>
         <SesionProvider>
-          <RemindersProvider>
-            <ActivitiesProvider>
-              <FloatingActionsProvider>
-                <Navegacion />
-              </FloatingActionsProvider>
-            </ActivitiesProvider>
-          </RemindersProvider>
+          <SyncProvider>
+            <RemindersProvider>
+              <ActivitiesProvider>
+                <FloatingActionsProvider>
+                  <Navegacion />
+                </FloatingActionsProvider>
+              </ActivitiesProvider>
+            </RemindersProvider>
+          </SyncProvider>
         </SesionProvider>
       </OnlineProvider>
     </AppThemeProvider>

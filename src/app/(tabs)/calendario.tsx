@@ -1,25 +1,26 @@
 import { useMemo, useState } from "react";
 import {
-    Pressable,
-    RefreshControl,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    View,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useActivityWeek } from "@/hooks/use-activity-week";
 import ActivitiesNotice from "@/components/activities-notice";
+import ConstancyCharts from "@/components/constancy-charts";
 import WeeklyConstancy from "@/components/weekly-constancy";
 import { useActivities } from "@/contexts/activities";
 import { useAppTheme } from "@/contexts/app-theme";
+import { useActivityRange } from "@/hooks/use-activity-range";
+import { useLocalToday } from "@/hooks/use-local-today";
 import { dateKey } from "@/utils/activity";
 import { occurrencesForDates, weekDates } from "@/utils/activity-progress";
-import { useLocalToday } from "@/hooks/use-local-today";
-
+import { monthDates, monthRange } from "@/utils/calendar";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const DAYS = ["L", "M", "X", "J", "V", "S", "D"];
 
@@ -80,11 +81,12 @@ function addMonths(date: Date, amount: number): Date {
 
 export default function CalendarioScreen() {
   const { darkMode, colors } = useAppTheme();
-  const { activities, occurrences, ready, refreshing, reload } = useActivities();
+  const { activities, occurrences, ready, refreshing, reload } =
+    useActivities();
   const today = useLocalToday();
   const todayKey = dateKey(today);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
-
+  const [showDetails, setShowDetails] = useState(false);
 
   const monthDays = getMonthDays(selectedDate);
 
@@ -94,8 +96,23 @@ export default function CalendarioScreen() {
   });
 
   const dates = useMemo(() => weekDates(selectedDate), [selectedDate]);
-  useActivityWeek(dateKey(selectedDate));
-  const weekActivities = useMemo(() => occurrencesForDates(activities, occurrences, dates), [activities, occurrences, dates]);
+  const month = monthRange(selectedDate);
+  const start =
+    month.start < dateKey(dates[0]) ? month.start : dateKey(dates[0]);
+  const end = month.end > dateKey(dates[6]) ? month.end : dateKey(dates[6]);
+  useActivityRange(start, end);
+  const chartDates = useMemo(
+    () => [...monthDates(selectedDate), ...dates],
+    [selectedDate, dates],
+  );
+  const chartEntries = useMemo(
+    () => occurrencesForDates(activities, occurrences, chartDates),
+    [activities, occurrences, chartDates],
+  );
+  const weekActivities = useMemo(
+    () => occurrencesForDates(activities, occurrences, dates),
+    [activities, occurrences, dates],
+  );
   function formatDate(date: Date): string {
     return date.toLocaleDateString("es-MX", {
       weekday: "long",
@@ -161,7 +178,6 @@ export default function CalendarioScreen() {
               {formatDate(today)}
             </Text>
           </View>
-
         </View>
 
         {/* calendario mensual */}
@@ -232,7 +248,9 @@ export default function CalendarioScreen() {
               const selected = isSameDay(date, selectedDate);
 
               const isToday = isSameDay(date, today);
-              const inWeek = dateKey(date) >= dateKey(dates[0]) && dateKey(date) <= dateKey(dates[6]);
+              const inWeek =
+                dateKey(date) >= dateKey(dates[0]) &&
+                dateKey(date) <= dateKey(dates[6]);
 
               return (
                 <View key={date.toDateString()} style={styles.dayCell}>
@@ -279,27 +297,73 @@ export default function CalendarioScreen() {
             })}
           </View>
 
-          {/* marca del dia actual */}
-          <View style={styles.legend}>
-            <View
-              style={[styles.legendDot, { backgroundColor: colors.forest }]}
-            />
-            <Text style={[styles.legendText, { color: colors.secondaryText }]}>
-              El punto indica el día de hoy
-            </Text>
-          </View>
         </View>
 
         <ActivitiesNotice />
         {ready && (
-          <WeeklyConstancy entries={weekActivities} dates={dates} today={todayKey} onChangeWeek={(direction) => {
-            setSelectedDate((previous) => new Date(previous.getFullYear(), previous.getMonth(), previous.getDate() + direction * 7, 12));
-          }} />
+          <ConstancyCharts
+            entries={chartEntries}
+            dates={dates}
+            month={selectedDate}
+            today={todayKey}
+            selectedDay={dateKey(selectedDate)}
+            onSelect={setSelectedDate}
+            onChangeWeek={(direction) =>
+              setSelectedDate(
+                (previous) =>
+                  new Date(
+                    previous.getFullYear(),
+                    previous.getMonth(),
+                    previous.getDate() + direction * 7,
+                    12,
+                  ),
+              )
+            }
+          />
         )}
-
+        {ready && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showDetails }}
+            onPress={() => setShowDetails(!showDetails)}
+            style={{
+              minHeight: 48,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Text style={{ color: colors.text, fontWeight: "600" }}>
+              {showDetails
+                ? "Ocultar detalle por lista"
+                : "Ver detalle por lista"}
+            </Text>
+            <Ionicons
+              name={showDetails ? "chevron-up" : "chevron-down"}
+              size={20}
+              color={colors.text}
+            />
+          </Pressable>
+        )}
+        {ready && showDetails && (
+          <WeeklyConstancy
+            entries={weekActivities}
+            dates={dates}
+            today={todayKey}
+            onChangeWeek={(direction) => {
+              setSelectedDate(
+                (previous) =>
+                  new Date(
+                    previous.getFullYear(),
+                    previous.getMonth(),
+                    previous.getDate() + direction * 7,
+                    12,
+                  ),
+              );
+            }}
+          />
+        )}
       </ScrollView>
-
-
     </SafeAreaView>
   );
 }
@@ -432,23 +496,5 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
   },
-
-  legend: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-
-  legendDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-  },
-
-  legendText: {
-    fontSize: 11,
-  },
-
 
 });

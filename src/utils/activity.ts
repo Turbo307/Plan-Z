@@ -13,12 +13,21 @@ export type SavedActivity = {
   trackingStart: string;
   effectiveFrom: string | null;
   timezone: string;
+  recurrenceInterval?: number;
+  recurrenceEnd?: string | null;
 };
 
-export type NewActivity = Omit<SavedActivity, "id" | "trackingStart" | "effectiveFrom" | "timezone">;
+export type NewActivity = Omit<SavedActivity, "id" | "trackingStart" | "effectiveFrom" | "timezone" | "recurrenceInterval" | "recurrenceEnd">;
 
 export function dateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+export function todayInZone(timezone: string): string {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
 export function parseActivityDate(value: string): Date | null {

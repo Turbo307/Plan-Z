@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useMemo, useState } from "react";
-import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent, type PanResponderGestureState } from "react-native";
 
 import { clamp, NOTE_COLORS, noteLayout, notePosition, type BoardNote, type BoardSize } from "@/utils/board";
 
@@ -13,9 +13,12 @@ type Props = {
   onSelect: (id: string) => void;
   onMove: (id: string, x: number, y: number) => void;
   onToggle: (id: string, itemId: string) => void;
+  getScrollY: () => number;
+  onDrag: (pointerY: number, bottom: number) => number;
+  onDragging: (dragging: boolean) => void;
 };
 
-export default function BoardNoteCard({ note, board, layer, selected, saving = false, onSelect, onMove, onToggle }: Props) {
+export default function BoardNoteCard({ note, board, layer, selected, saving = false, onSelect, onMove, onToggle, getScrollY, onDrag, onDragging }: Props) {
   const palette = NOTE_COLORS[note.color];
   const [headerHeight, setHeaderHeight] = useState(44);
   const [contentHeight, setContentHeight] = useState(44);
@@ -23,28 +26,61 @@ export default function BoardNoteCard({ note, board, layer, selected, saving = f
     [board, headerHeight, contentHeight, note.items.length]);
   const origin = notePosition(note, board, layout);
   const [position] = useState(() => new Animated.ValueXY(origin));
+  const frame = useRef<number | null>(null);
+  const active = useRef(false);
+  useEffect(() => () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+  }, []);
 
-  useEffect(() => {
-    if (!saving) position.setValue({ x: origin.x, y: origin.y });
+  useLayoutEffect(() => {
+    if (!saving && !active.current) position.setValue({ x: origin.x, y: origin.y });
   }, [position, origin.x, origin.y, saving]);
 
-  const responder = useMemo(() => {
-    function move(dx: number, dy: number, finished: boolean) {
+  const startScroll = useRef(0);
+  const gesture = useRef({ dx: 0, dy: 0, moveY: 0 });
+  const move = useCallback((dx: number, dy: number, finished: boolean) => {
       const x = Math.max(layout.inset, clamp(origin.x + dx, layout.maxX));
-      const y = Math.max(layout.inset, clamp(origin.y + dy, layout.maxY));
+      const y = Math.max(layout.inset, origin.y + dy + getScrollY() - startScroll.current);
       position.setValue({ x, y });
       if (finished) onMove(note.id, x / board.width, y / board.height);
+  }, [layout.inset, layout.maxX, origin.x, origin.y, getScrollY, position, onMove, note.id, board.width, board.height]);
+  const finish = useCallback((_: GestureResponderEvent, next: PanResponderGestureState) => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      frame.current = null;
+      active.current = false;
+      onDragging(false);
+      move(next.dx, next.dy, true);
+  }, [move, onDragging]);
+  const grant = useCallback(() => {
+    startScroll.current = getScrollY();
+    active.current = true;
+    onDragging(true);
+    onSelect(note.id);
+  }, [getScrollY, onDragging, onSelect, note.id]);
+  const dragMove = useCallback((_: GestureResponderEvent, next: PanResponderGestureState) => {
+    gesture.current = next;
+    function tick() {
+      const current = gesture.current;
+      const y = Math.max(layout.inset, origin.y + current.dy + getScrollY() - startScroll.current);
+      onDrag(current.moveY, y + layout.height);
+      move(current.dx, current.dy, false);
+      frame.current = requestAnimationFrame(tick);
     }
+    if (frame.current === null) tick();
+  }, [layout.inset, layout.height, origin.y, getScrollY, onDrag, move]);
+  const responder = useMemo(() => {
+    // PanResponder stores these handlers; refs are only read when a gesture fires.
+    // eslint-disable-next-line react-hooks/refs
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: () => onSelect(note.id),
-      onPanResponderMove: (_, gesture) => move(gesture.dx, gesture.dy, false),
-      onPanResponderRelease: (_, gesture) => move(gesture.dx, gesture.dy, true),
-      onPanResponderTerminate: (_, gesture) => move(gesture.dx, gesture.dy, true),
+      onPanResponderGrant: grant,
+      onPanResponderMove: dragMove,
+      onPanResponderRelease: finish,
+      onPanResponderTerminate: finish,
       onPanResponderTerminationRequest: () => false,
     });
-  }, [layout.inset, layout.maxX, layout.maxY, origin.x, origin.y, position, note.id, board.width, board.height, onMove, onSelect]);
+  }, [grant, dragMove, finish]);
 
   return (
     <Animated.View style={[
@@ -75,7 +111,7 @@ export default function BoardNoteCard({ note, board, layer, selected, saving = f
           onSelect(note.id);
           if (actionName === "activate") return;
           const x = Math.max(layout.inset, clamp(origin.x + (actionName === "left" ? -20 : actionName === "right" ? 20 : 0), layout.maxX));
-          const y = Math.max(layout.inset, clamp(origin.y + (actionName === "up" ? -20 : actionName === "down" ? 20 : 0), layout.maxY));
+          const y = Math.max(layout.inset, origin.y + (actionName === "up" ? -20 : actionName === "down" ? 20 : 0));
           onMove(note.id, x / board.width, y / board.height);
         }}
       >

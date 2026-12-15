@@ -2,6 +2,8 @@ import { useAppTheme } from "@/contexts/app-theme";
 import {
   notificationPermissionDenials,
   saveNotificationPermissionDenials,
+  exactAlarmPermissionDenials,
+  saveExactAlarmPermissionDenials,
 } from "@/services/notification-permission-preferences";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
@@ -18,20 +20,22 @@ import {
 } from "react-native";
 
 export type PermissionStatus = { allowed: boolean; canAskAgain: boolean };
-type Kind = "microphone" | "notifications";
+type Kind = "microphone" | "notifications" | "exactAlarms";
 // Los rechazos se conservan al cerrar el aviso durante esta ejecución de la app.
-const denials: Record<Kind, number> = { microphone: 0, notifications: 0 };
+const denials: Record<Kind, number> = { microphone: 0, notifications: 0, exactAlarms: 0 };
 
 export default function PermissionDialog({
   kind,
   status,
   onClose,
   onGranted,
+  openSettings = Linking.openSettings,
 }: {
   kind: Kind;
   status: (request?: boolean) => Promise<PermissionStatus>;
   onClose: () => void;
   onGranted: () => void;
+  openSettings?: () => Promise<unknown>;
 }) {
   const { colors, darkMode } = useAppTheme();
   const accent = darkMode ? colors.grass : colors.forest;
@@ -41,8 +45,14 @@ export default function PermissionDialog({
   const alive = useRef(true);
   const inFlight = useRef(false);
   const granted = useRef(onGranted);
-  granted.current = onGranted;
+  useEffect(() => { granted.current = onGranted; }, [onGranted]);
   const microphone = kind === "microphone";
+  const exact = kind === "exactAlarms";
+
+  async function saveDenials() {
+    if (kind === "notifications") await saveNotificationPermissionDenials(denials[kind]);
+    if (kind === "exactAlarms") await saveExactAlarmPermissionDenials(denials[kind]);
+  }
 
   useEffect(() => {
     alive.current = true;
@@ -52,10 +62,15 @@ export default function PermissionDialog({
       try {
         if (kind === "notifications")
           denials[kind] = await notificationPermissionDenials();
+        if (kind === "exactAlarms")
+          denials[kind] = await exactAlarmPermissionDenials();
         const result = await status();
         if (!alive.current || current !== revision) return;
         if (result.allowed) {
           denials[kind] = 0;
+          if (kind === "notifications") await saveNotificationPermissionDenials(0);
+          if (kind === "exactAlarms") await saveExactAlarmPermissionDenials(0);
+          if (!alive.current || current !== revision) return;
           granted.current();
         } else setNeedsSettings(denials[kind] >= 2 || !result.canAskAgain);
       } catch {
@@ -91,7 +106,7 @@ export default function PermissionDialog({
       }
       if (denials[kind] >= 2 || !current.canAskAgain) {
         setNeedsSettings(true);
-        await Linking.openSettings();
+        await openSettings();
         const result = await status();
         if (alive.current && result.allowed) {
           denials[kind] = 0;
@@ -102,8 +117,7 @@ export default function PermissionDialog({
       const result = await status(true);
       if (result.allowed) denials[kind] = 0;
       else denials[kind]++;
-      if (kind === "notifications")
-        await saveNotificationPermissionDenials(denials[kind]);
+      await saveDenials();
       if (!alive.current) return;
       if (result.allowed) granted.current();
       else {
@@ -135,7 +149,7 @@ export default function PermissionDialog({
             style={[styles.card, { backgroundColor: colors.surface }]}
           >
             <Ionicons
-              name={microphone ? "mic-outline" : "notifications-outline"}
+              name={exact ? "alarm-outline" : microphone ? "mic-outline" : "notifications-outline"}
               size={36}
               color={accent}
             />
@@ -143,18 +157,22 @@ export default function PermissionDialog({
               accessibilityRole="header"
               style={[styles.title, { color: colors.text }]}
             >
-              {microphone
+              {exact ? "Activa los avisos precisos" : microphone
                 ? "Permite el micrófono"
                 : "Permite las notificaciones"}
             </Text>
             <Text style={[styles.text, { color: colors.text }]}>
-              {microphone
+              {exact
+                ? "Plan Z necesita el permiso de Alarmas y recordatorios para avisarte a la hora elegida. Android abrirá una pantalla donde puedes permitirlo. Si no lo activas, los avisos pueden llegar más tarde."
+                : microphone
                 ? "Plan Z necesita el micrófono para completar actividades con tu voz, el audio no se guarda, también puedes llenar el formulario a mano."
                 : "Plan Z necesita las notificaciones para avisarte cuando se acerquen tus actividades, puedes seguir guardándolas aunque no actives los avisos."}
             </Text>
             {needsSettings && (
               <Text style={[styles.text, { color: colors.secondaryText }]}>
-                {microphone
+                {exact
+                  ? "Puedes activar este permiso cuando quieras desde Ajustes de Plan Z. Si no aparece la opción, instala la nueva compilación de la app."
+                  : microphone
                   ? "Para activar este permiso, abre la configuración de Plan Z en el teléfono."
                   : "No volveremos a pedirte este permiso automáticamente, puedes habilitar las notificaciones cuando quieras en Ajustes de Plan Z, o en el boton de abajo Ok"}
               </Text>
@@ -184,7 +202,7 @@ export default function PermissionDialog({
                 <Text style={styles.primaryText}>
                   {needsSettings
                     ? "Ir a configuración"
-                    : microphone
+                    : exact ? "Permitir avisos precisos" : microphone
                       ? "Permitir micrófono"
                       : "Permitir notificaciones"}
                 </Text>

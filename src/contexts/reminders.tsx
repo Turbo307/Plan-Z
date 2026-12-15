@@ -1,18 +1,20 @@
 import NotificationPermissionDialog from "@/components/notification-permission-dialog";
+import ExactAlarmPermissionDialog from "@/components/exact-alarm-permission-dialog";
 import { useLocalToday } from "@/hooks/use-local-today";
-import { loadActivities } from "@/services/activities";
+import { readLocalAgenda, subscribeLocalData } from "@/services/local-repository";
 import { subscribeActivityChanges } from "@/services/activity-changes";
 import { BASE_URL } from "@/services/api";
-import { notificationPermissionDenials } from "@/services/notification-permission-preferences";
+import { notificationPermissionDenials, exactAlarmPermissionDenials, saveExactAlarmPermissionDenials } from "@/services/notification-permission-preferences";
 import {
   cancelReminders,
+  exactAlarmsSupported,
+  exactAlarmPermissionStatus,
   enqueueReminderOperation,
   listenReminderTaps,
   reconcileReminders,
   reminderPermission,
   reminderPermissionStatus,
   remindersSupported,
-  scheduledReminderCount,
   setReminderOwner,
   type ReminderTap,
 } from "@/services/reminders";
@@ -46,8 +48,10 @@ export function RemindersProvider({ children }: PropsWithChildren) {
   const owner =
     usuario && sesion && BASE_URL ? accountKey(BASE_URL, usuario.id) : null;
   const [attempt, setAttempt] = useState(0);
+  useEffect(() => subscribeLocalData(() => setAttempt(value => value + 1)), []);
   const [message, setMessage] = useState("");
   const [permissionOwner, setPermissionOwner] = useState<string | null>(null);
+  const [exactPermissionOwner, setExactPermissionOwner] = useState<string | null>(null);
   const [tap, setTap] = useState<ReminderTap | null>(null);
   const handledTap = useRef<ReminderTap | null>(null);
   const generation = useRef(0);
@@ -111,7 +115,7 @@ export function RemindersProvider({ children }: PropsWithChildren) {
   );
 
   useEffect(() => {
-    if (!remindersSupported || !owner || cargando || sessionError || !available)
+    if (!remindersSupported || !owner || cargando || sessionError)
       return;
     const controller = new AbortController();
     const current = ++generation.current;
@@ -127,7 +131,7 @@ export function RemindersProvider({ children }: PropsWithChildren) {
         return;
       }
       const { start, end } = reminderRange(Date.now());
-      const snapshot = await loadActivities(start, end, controller.signal);
+      const snapshot = await readLocalAgenda(owner!, start, end);
       if (!isCurrent()) return;
       const plan = planReminders(
         owner!,
@@ -135,15 +139,11 @@ export function RemindersProvider({ children }: PropsWithChildren) {
         snapshot.occurrences,
         Date.now(),
       );
-      const count = await enqueueReminderOperation(async () => {
-        if (!isCurrent()) return 0;
+      await enqueueReminderOperation(async () => {
+        if (!isCurrent()) return;
         await reconcileReminders(plan, isCurrent);
-        return scheduledReminderCount(owner!);
       });
-      if (isCurrent())
-        setMessage(
-          `El teléfono tiene ${count} avisos programados. Se renuevan al abrir la app; hasta 30 días o 60 avisos.`,
-        );
+      if (isCurrent()) setMessage("");
     }
     void sync().catch((error) => {
       if (isCurrent())
@@ -178,7 +178,6 @@ export function RemindersProvider({ children }: PropsWithChildren) {
       handledTap.current = tap;
       return;
     }
-    if (!available) return;
     handledTap.current = tap;
     router.push({
       pathname: "/nueva-actividad",
@@ -194,6 +193,10 @@ export function RemindersProvider({ children }: PropsWithChildren) {
         const status = await reminderPermissionStatus();
         if (status.canAskAgain) setPermissionOwner(owner);
       }
+      if (allowed && exactAlarmsSupported && (await exactAlarmPermissionDenials()) < 2) {
+        const exact = await exactAlarmPermissionStatus();
+        if (!exact.allowed) setExactPermissionOwner(owner);
+      }
       refresh();
       return allowed;
     } catch {
@@ -204,8 +207,8 @@ export function RemindersProvider({ children }: PropsWithChildren) {
 
   const permissionGranted = useCallback(() => {
     setPermissionOwner(null);
-    refresh();
-  }, [refresh]);
+    void enable();
+  }, [enable]);
 
   return (
     <RemindersContext.Provider
@@ -222,6 +225,16 @@ export function RemindersProvider({ children }: PropsWithChildren) {
           key={owner}
           onClose={() => setPermissionOwner(null)}
           onGranted={permissionGranted}
+        />
+      )}
+      {!!owner && exactPermissionOwner === owner && permissionOwner !== owner && (
+        <ExactAlarmPermissionDialog
+          key={`exact-${owner}`}
+          onClose={() => {
+            setExactPermissionOwner(null);
+            void exactAlarmPermissionDenials().then(count => saveExactAlarmPermissionDenials(count + 1)).catch(failure);
+          }}
+          onGranted={() => { setExactPermissionOwner(null); refresh(); }}
         />
       )}
     </RemindersContext.Provider>

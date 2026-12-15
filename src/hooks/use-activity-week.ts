@@ -5,10 +5,9 @@ import { dateKey } from "@/utils/activity";
 import { localDate, weekDates } from "@/utils/activity-progress";
 
 export function useActivityWeek(selectedDay: string) {
-  const { setRange, reload } = useActivities();
+  const { setRange } = useActivities();
   useFocusEffect(useCallback(() => {
     const days = weekDates(localDate(selectedDay));
     setRange(dateKey(days[0]), dateKey(days[6]));
-    reload();
-  }, [selectedDay, setRange, reload]));
+  }, [selectedDay, setRange]));
 }

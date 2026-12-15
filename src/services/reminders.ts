@@ -7,6 +7,7 @@ import { AndroidImportance, IosAuthorizationStatus } from "expo-notifications";
 import { Platform } from "react-native";
 
 export const remindersSupported = true;
+export const exactAlarmsSupported = Platform.OS === "android" && Number(Platform.Version) >= 31;
 const channelId = "activity-reminders";
 export type ReminderTap = { owner: string; activityId: string; date: string };
 let activeOwner: string | null = null;
@@ -60,6 +61,18 @@ export async function reminderPermission(request = false) {
   return (await reminderPermissionStatus(request)).allowed;
 }
 
+export async function exactAlarmPermissionStatus(request = false) {
+  if (!exactAlarmsSupported) return { allowed: true, canAskAgain: false };
+  const permission = request
+    ? await Notifications.requestExactAlarmPermissionsAsync()
+    : await Notifications.getExactAlarmPermissionsAsync();
+  return { allowed: permission.granted, canAskAgain: permission.canAskAgain };
+}
+
+export async function openExactAlarmSettings() {
+  if (exactAlarmsSupported) await Notifications.requestExactAlarmPermissionsAsync();
+}
+
 export async function scheduledReminderCount(owner: string) {
   return (await Notifications.getAllScheduledNotificationsAsync()).filter(
     (request) =>
@@ -89,13 +102,17 @@ export async function reconcileReminders(
   plan: PlannedReminder[],
   isCurrent: () => boolean,
 ) {
+  const exact = await exactAlarmPermissionStatus().catch(() => ({ allowed: false }));
+  // Recreate approximate alarms when access changes, even if date/text did not.
+  const precision = Platform.OS === "android" ? (exact.allowed ? "exact" : "approximate") : "system";
+  const signature = (entry: PlannedReminder) => JSON.stringify([entry.signature, precision]);
   const desired = new Map(plan.map((entry) => [entry.id, entry]));
   const existing = await Notifications.getAllScheduledNotificationsAsync();
   for (const request of existing) {
     if (!isCurrent()) return;
     if (request.content.data?.kind !== REMINDER_KIND) continue;
     const entry = desired.get(request.identifier);
-    if (entry && request.content.data.signature === entry.signature)
+    if (entry && request.content.data.signature === signature(entry))
       desired.delete(entry.id);
     else
       await Notifications.cancelScheduledNotificationAsync(request.identifier);
@@ -114,7 +131,7 @@ export async function reconcileReminders(
           owner: entry.owner,
           activityId: entry.activityId,
           date: entry.date,
-          signature: entry.signature,
+          signature: signature(entry),
         },
       },
       trigger: {

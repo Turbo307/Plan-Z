@@ -1,6 +1,9 @@
 import type { PlannedReminder } from "@/utils/activity-reminders";
 export type ReminderTap = { owner: string; activityId: string; date: string };
 export const remindersSupported = false;
+export const exactAlarmsSupported = false;
+export async function exactAlarmPermissionStatus(_request = false) { return { allowed: true, canAskAgain: false }; }
+export async function openExactAlarmSettings() {}
 export async function scheduledReminderCount(_owner: string) { return 0; }
 export function setReminderOwner(_owner: string | null) {}
 export async function enqueueReminderOperation<T>(operation: () => Promise<T>) { return operation(); }

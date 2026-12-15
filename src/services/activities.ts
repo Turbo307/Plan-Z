@@ -9,7 +9,7 @@ type ActivityDto = {
   id: string; titulo: string; fecha_inicio: string; hora_inicio: string;
   lista_nombre: SavedActivity["list"]; zona_horaria: string;
   recordatorio_minutos: typeof minutes[number];
-  recurrencia: { frecuencia: typeof frequencies[number] } | null;
+  recurrencia: { frecuencia: typeof frequencies[number]; intervalo?: number; fecha_fin?: string | null } | null;
   tracking_start: string | null; effective_from: string | null;
 };
 type OccurrenceDto = {
@@ -23,7 +23,8 @@ export function activityFromApi(row: ActivityDto): SavedActivity {
     list: row.lista_nombre, timezone: row.zona_horaria,
     recurrence: RECURRENCES[Math.max(0, frequencies.indexOf(row.recurrencia?.frecuencia ?? null))],
     reminder: REMINDERS[Math.max(0, minutes.indexOf(row.recordatorio_minutos))],
-    trackingStart: row.tracking_start ?? row.fecha_inicio, effectiveFrom: row.effective_from };
+    trackingStart: row.tracking_start ?? row.fecha_inicio, effectiveFrom: row.effective_from,
+    recurrenceInterval: row.recurrencia?.intervalo ?? 1, recurrenceEnd: row.recurrencia?.fecha_fin ?? null };
 }
 export function occurrenceFromApi(row: OccurrenceDto): ActivityOccurrence {
   return { activityId: row.actividad, date: row.fecha, title: row.titulo, time: row.hora_inicio.slice(0, 5),

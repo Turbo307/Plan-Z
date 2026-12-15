@@ -279,6 +279,7 @@ export default function ActivityForm({
             <View style={styles.field}>
               <Text style={[styles.label, { color: colors.text }]}>Fecha</Text>
               <ActivityDateField
+                allowedPastDate={activity?.date}
                 value={date}
                 onChange={value => { changed("date"); setDate(value); }}
                 disabled={busy}

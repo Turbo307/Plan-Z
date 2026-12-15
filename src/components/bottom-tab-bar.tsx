@@ -32,7 +32,7 @@ export default function BottomTabBar({
         {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          paddingBottom: 18 + insets.bottom,
+          paddingBottom: 2 + insets.bottom,
           paddingLeft: insets.left,
           paddingRight: insets.right,
         },
@@ -55,11 +55,24 @@ export default function BottomTabBar({
             accessibilityLabel={
               options.tabBarAccessibilityLabel ?? options.title
             }
-            style={styles.item}
+            style={[
+              styles.item,
+              {
+                backgroundColor: focused
+                  ? `${darkMode ? colors.grass : colors.forest}26`
+                  : "transparent",
+                borderColor: focused
+                  ? `${darkMode ? colors.grass : colors.forest}55`
+                  : "transparent",
+              },
+            ]}
             onPress={() => {
-              const feedback = Platform.OS === "android"
-                ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Frequent_Tick)
-                : Haptics.selectionAsync();
+              const feedback =
+                Platform.OS === "android"
+                  ? Haptics.performAndroidHapticsAsync(
+                      Haptics.AndroidHaptics.Segment_Frequent_Tick,
+                    )
+                  : Haptics.selectionAsync();
               void feedback.catch(() => {});
 
               const event = emitter.emit({
@@ -78,7 +91,12 @@ export default function BottomTabBar({
               size={23}
               color={color}
             />
-            <Text style={[styles.label, { color }]}>
+            <Text
+              style={[
+                styles.label,
+                { color, fontWeight: focused ? "700" : "400" },
+              ]}
+            >
               {options.title ?? route.name}
             </Text>
           </Pressable>
@@ -89,7 +107,17 @@ export default function BottomTabBar({
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: "row", borderTopWidth: 1, paddingTop: 12 },
-  item: { flex: 1, minHeight: 44, alignItems: "center", gap: 5 },
+  bar: { flexDirection: "row", borderTopWidth: 1, paddingTop: 5 },
+  item: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    marginHorizontal: 4,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
   label: { fontSize: 11 },
 });

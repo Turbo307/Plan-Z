@@ -8,7 +8,10 @@ import {
   useFloatingActions,
 } from "@/contexts/floating-actions";
 import { useSesion } from "@/contexts/sesion";
-import { useActivityWeek } from "@/hooks/use-activity-week";
+import { useActivityRange } from "@/hooks/use-activity-range";
+import CalendarGrid from "@/components/calendar-grid";
+import { monthRange } from "@/utils/calendar";
+import { useHomeCalendar } from "@/hooks/use-home-calendar";
 import { useLocalToday } from "@/hooks/use-local-today";
 import { dateKey } from "@/utils/activity";
 import {
@@ -20,7 +23,7 @@ import { selectionTick, softTick, warningFeedback } from "@/utils/haptics";
 import { formatTime } from "@/utils/time";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   Pressable,
   RefreshControl,
@@ -31,6 +34,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import ConnectionCloud from "@/components/connection-cloud";
 
 type Activity = {
   id: number | string;
@@ -77,15 +81,6 @@ function getWeek(date: Date) {
   });
 }
 
-// sumar o restar dias a una fecha
-function addDays(date: Date, days: number): Date {
-  const result = new Date(date);
-
-  result.setDate(result.getDate() + days);
-
-  return result;
-}
-
 // formatear fechas en espanol
 function formatDate(date: Date): string {
   return date.toLocaleDateString("es-MX", {
@@ -112,23 +107,14 @@ export default function HomeScreen() {
   const todayKey = dateKey(today);
 
   // dia seleccionado
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const { selectedDate, setSelectedDate, expanded, setExpanded, navigate } = useHomeCalendar();
 
   // semana del dia seleccionado
   const week = getWeek(selectedDate);
-  useActivityWeek(dateKey(selectedDate));
+  const range = expanded ? monthRange(selectedDate)
+    : { start: dateKey(week[0].date), end: dateKey(week[6].date) };
+  useActivityRange(range.start, range.end);
 
-  // cambiar de semana
-  const changeWeek = (direction: number) => {
-    setSelectedDate((previous) => addDays(previous, direction * 7));
-  };
-
-  // regresar al dia actual
-  const goToToday = () => {
-    const current = new Date();
-
-    setSelectedDate(current);
-  };
 
   const dayOccurrences = useMemo(
     () => occurrencesForDates(savedActivities, occurrences, [selectedDate]),
@@ -169,6 +155,7 @@ export default function HomeScreen() {
 
   const monthLabel = selectedDate.toLocaleDateString("es-MX", {
     month: "long",
+    ...(expanded ? { year: "numeric" as const } : {}),
     year: "numeric",
   });
 
@@ -217,6 +204,7 @@ export default function HomeScreen() {
               {formatDate(today)}
             </Text>
           </View>
+          <ConnectionCloud />
         </View>
 
         <ActivitiesNotice />
@@ -238,13 +226,16 @@ export default function HomeScreen() {
 
             <View style={styles.calendarControls}>
               <Pressable
-                onPress={() => changeWeek(-1)}
+                onPress={() => navigate(-1)}
+                accessibilityRole="button" accessibilityLabel={expanded ? "Mes anterior" : "Día anterior"}
                 style={styles.calendarControl}
               >
                 <Ionicons name="chevron-back" size={20} color={colors.text} />
               </Pressable>
 
-              <Pressable onPress={goToToday} style={styles.calendarControl}>
+              <Pressable onPress={() => setExpanded(value => !value)}
+                accessibilityRole="button" accessibilityLabel={expanded ? "Contraer calendario" : "Expandir calendario"}
+                accessibilityState={{ expanded }} style={styles.calendarControl}>
                 <Ionicons
                   name="today-outline"
                   size={22}
@@ -253,7 +244,8 @@ export default function HomeScreen() {
               </Pressable>
 
               <Pressable
-                onPress={() => changeWeek(1)}
+                onPress={() => navigate(1)}
+                accessibilityRole="button" accessibilityLabel={expanded ? "Mes siguiente" : "Día siguiente"}
                 style={styles.calendarControl}
               >
                 <Ionicons
@@ -265,7 +257,8 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <View style={styles.weekRow}>
+          {expanded ? <CalendarGrid month={selectedDate} selectedDay={dateKey(selectedDate)} today={todayKey}
+            onSelect={date => { softTick(); setSelectedDate(date); }} /> : <View style={styles.weekRow}>
             {week.map((item) => {
               const selected = isSameDay(item.date, selectedDate);
 
@@ -322,7 +315,7 @@ export default function HomeScreen() {
                 </Pressable>
               );
             })}
-          </View>
+          </View>}
         </View>
 
         {/* resumen de actividades */}

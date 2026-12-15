@@ -1,4 +1,5 @@
 import { eliminarSesion, guardarSesion, obtenerTokens } from "@/utils/sesion";
+import { formatApiError } from "@/utils/api-error";
 import { reportConnection } from "./connection-state";
 import { SessionClient, type Tokens } from "./session-client";
 export type { Tokens } from "./session-client";
@@ -75,23 +76,7 @@ async function apiRequest<T>(
         throw new ApiError(formatError(data, response.status), response.status);
       }
 
-      let mensaje = `Error HTTP ${response.status}`;
-
-      if (data && typeof data === "object") {
-        const errores = Object.entries(data).map(([campo, valor]) => {
-          const detalle = Array.isArray(valor)
-            ? valor.join(", ")
-            : String(valor);
-
-          return `${campo}: ${detalle}`;
-        });
-
-        if (errores.length > 0) {
-          mensaje = errores.join("\n");
-        }
-      }
-
-      throw new ApiError(mensaje, response.status);
+      throw new ApiError(formatApiError(data, response.status), response.status);
     }
 
     return data as T;

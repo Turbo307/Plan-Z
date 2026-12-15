@@ -42,3 +42,10 @@ example
 # carpetas nativas generadas
 /ios
 /android
+
+# Copias y compilaciones usadas para verificar el guardado local
+/tmp/offline-backend/
+/tmp/offline-export/
+/tmp/calendar-export/
+/tmp/calendar-preview/
+/tmp/backend-work/

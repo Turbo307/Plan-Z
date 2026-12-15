@@ -1,6 +1,7 @@
 import { authenticatedRequest } from "./api";
 import type { BoardNote } from "@/utils/board";
-export type BoardSnapshot = { revision: number; notes: BoardNote[] };
+export type NoteBoard = { id: string; name: string; notes: BoardNote[] };
+export type BoardSnapshot = { revision: number; notes: BoardNote[]; boards?: NoteBoard[] };
 export function loadBoard(signal?: AbortSignal) {
   return authenticatedRequest<BoardSnapshot>("/api/tablero/", { signal });
 }

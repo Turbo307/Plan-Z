@@ -25,8 +25,9 @@ function EditActivity({ id }: { id: string }) {
   );
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const selectedActivity = activity ?? activities.find(entry => entry.id === id);
   useEffect(() => {
-    if (activity || !available) return;
+    if (selectedActivity || !available) return;
     const controller = new AbortController();
     loadActivity(id, controller.signal)
       .then((value) => {
@@ -41,19 +42,19 @@ function EditActivity({ id }: { id: string }) {
     return () => {
       controller.abort();
     };
-  }, [id, activity, available, attempt]);
-  if (activity) return <ActivityForm activity={activity} />;
+  }, [id, selectedActivity, available, attempt]);
+  if (selectedActivity) return <ActivityForm activity={selectedActivity} />;
   return (
     <SafeAreaView
       style={[styles.screen, { backgroundColor: colors.background }]}
     >
       <View style={styles.message}>
-        {error ? (
+        {error || !available ? (
           <Text
             accessibilityRole="alert"
             style={{ color: colors.text, textAlign: "center" }}
           >
-            {error}
+            {error ?? "Esta actividad no está guardada en el dispositivo. Conéctate para descargarla."}
           </Text>
         ) : (
           <ActivityIndicator color={colors.text} />

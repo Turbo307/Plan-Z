@@ -46,6 +46,7 @@ export function noteLayout(board: BoardSize, headerHeight: number, contentHeight
 export function notePosition(note: Pick<BoardNote, "x" | "y">, board: BoardSize, layout: ReturnType<typeof noteLayout>) {
   return {
     x: Math.max(layout.inset, clamp(note.x * board.width, layout.maxX)),
-    y: Math.max(layout.inset, clamp(note.y * board.height, layout.maxY)),
+    // La altura visible es una unidad estable; el lienzo puede seguir creciendo.
+    y: Math.max(layout.inset, note.y * board.height),
   };
 }

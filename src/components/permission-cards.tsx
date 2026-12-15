@@ -1,6 +1,6 @@
 import { useAppTheme } from "@/contexts/app-theme";
 import { useReminders } from "@/contexts/reminders";
-import { reminderPermissionStatus } from "@/services/reminders";
+import { exactAlarmsSupported, exactAlarmPermissionStatus, reminderPermissionStatus } from "@/services/reminders";
 import { softTick } from "@/utils/haptics";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
@@ -16,14 +16,17 @@ import {
 } from "react-native";
 import MicrophonePermissionDialog, { microphonePermissionStatus } from "./microphone-permission-dialog";
 import NotificationPermissionDialog from "./notification-permission-dialog";
+import ExactAlarmPermissionDialog from "./exact-alarm-permission-dialog";
 
-type Kind = "notifications" | "microphone";
+type Kind = "notifications" | "microphone" | "exactAlarms";
+const statusFor = { notifications: reminderPermissionStatus, microphone: microphonePermissionStatus, exactAlarms: exactAlarmPermissionStatus };
 export default function PermissionCards() {
   const { colors } = useAppTheme();
-  const { enable } = useReminders();
+  const { enable, message } = useReminders();
   const [allowed, setAllowed] = useState<Record<Kind, boolean | null>>({
     notifications: null,
     microphone: null,
+    exactAlarms: null,
   });
   const [dialog, setDialog] = useState<Kind | null>(null);
   const [error, setError] = useState("");
@@ -32,12 +35,15 @@ export default function PermissionCards() {
     const results = await Promise.allSettled([
       reminderPermissionStatus(),
       microphonePermissionStatus(),
+      exactAlarmPermissionStatus(),
     ]);
     setAllowed({
       notifications:
         results[0].status === "fulfilled" ? results[0].value.allowed : null,
       microphone:
         results[1].status === "fulfilled" ? results[1].value.allowed : null,
+      exactAlarms:
+        results[2].status === "fulfilled" ? results[2].value.allowed : null,
     });
     setError(
       results.some((result) => result.status === "rejected")
@@ -67,9 +73,7 @@ export default function PermissionCards() {
     softTick();
     opening.current = true;
     try {
-      const status = await (kind === "notifications"
-        ? reminderPermissionStatus()
-        : microphonePermissionStatus());
+      const status = await statusFor[kind]();
       if (status.allowed) await Linking.openSettings();
       else setDialog(kind);
     } catch {
@@ -85,7 +89,7 @@ export default function PermissionCards() {
     const kind = dialog;
     setDialog(null);
     void readStatus();
-    if (kind === "notifications") void enable();
+    if (kind === "notifications" || kind === "exactAlarms") void enable();
   }
 
   return (
@@ -96,7 +100,7 @@ export default function PermissionCards() {
       >
         Permisos
       </Text>
-      {(["notifications", "microphone"] as const).map((kind) => {
+      {(["notifications", "microphone", ...(exactAlarmsSupported ? ["exactAlarms" as const] : [])] as const).map((kind) => {
         const active = allowed[kind];
         const color =
           active === null
@@ -104,7 +108,7 @@ export default function PermissionCards() {
             : active
               ? colors.forest
               : colors.wood;
-        const title = kind === "notifications" ? "Notificaciones" : "Micrófono";
+        const title = kind === "exactAlarms" ? "Avisos precisos" : kind === "notifications" ? "Notificaciones" : "Micrófono";
         const open = () => {
           void manage(kind);
         };
@@ -129,7 +133,7 @@ export default function PermissionCards() {
             <View style={styles.status}>
             <Ionicons
               name={
-                kind === "notifications"
+                kind === "exactAlarms" ? "alarm-outline" : kind === "notifications"
                   ? "notifications-outline"
                   : "mic-outline"
               }
@@ -162,6 +166,7 @@ export default function PermissionCards() {
           {error}
         </Text>
       )}
+      {!!message && <Text accessibilityLiveRegion="polite" style={{ color: colors.secondaryText, fontSize: 12, lineHeight: 19 }}>{message}</Text>}
       {dialog === "notifications" && (
         <NotificationPermissionDialog
           onClose={() => setDialog(null)}
@@ -174,6 +179,7 @@ export default function PermissionCards() {
           onGranted={granted}
         />
       )}
+      {dialog === "exactAlarms" && <ExactAlarmPermissionDialog onClose={() => setDialog(null)} onGranted={granted} />}
     </View>
   );
 }

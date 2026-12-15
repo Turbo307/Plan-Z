@@ -21,6 +21,7 @@
     "expo-secure-store": "~58.0.2",
     "expo-speech-recognition": "58.0.2",
     "expo-splash-screen": "~58.0.13",
+    "expo-sqlite": "~58.0.19",
     "expo-status-bar": "~58.0.4",
     "expo-symbols": "~58.0.4",
     "expo-system-ui": "~58.0.7",
@@ -42,6 +43,11 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "test:offline": "node --test scripts/test-offline.cjs",
+    "test:calendar-reminders": "node --test scripts/test-calendar-reminders.cjs",
+    "test:tabs": "node --test scripts/test-tab-focus.cjs",
+    "test:home-calendar": "node --test scripts/test-home-calendar.cjs",
+    "test:board": "node --test scripts/test-board-layout.cjs scripts/test-offline.cjs",
     "start": "expo start",
     "start:local": "node ./scripts/start-expo.js http://192.168.1.74:8000",
     "start:remoto": "node ./scripts/start-expo.js https://inventarioqr307.pythonanywhere.com",
